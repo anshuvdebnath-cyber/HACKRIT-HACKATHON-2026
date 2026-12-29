@@ -215,16 +215,16 @@ def classify_eaws(score_0_100: float, snow_depth_cm: float, slope_angle: float) 
     EAWS 5-Level Avalanche Danger Scale (also aligned with DGRE advisory tiers).
     """
     if snow_depth_cm < 3.0 or slope_angle <= 1.0:
-        return {"eawsLevel": 1, "level": "Low", "color": "#2e9e44"}
+        return {"eawsLevel": 1, "level": "Low", "color": "#3B82F6"}
     if score_0_100 >= 82.0:
-        return {"eawsLevel": 5, "level": "Very High", "color": "#7f1d1d"}
+        return {"eawsLevel": 5, "level": "Very High", "color": "#DC2626"}
     if score_0_100 >= 62.0:
-        return {"eawsLevel": 4, "level": "High", "color": "#dc2626"}
+        return {"eawsLevel": 4, "level": "High", "color": "#EF4444"}
     if score_0_100 >= 42.0:
-        return {"eawsLevel": 3, "level": "Considerable", "color": "#d97706"}
+        return {"eawsLevel": 3, "level": "Considerable", "color": "#F4F7FB"}
     if score_0_100 >= 22.0:
-        return {"eawsLevel": 2, "level": "Moderate", "color": "#ca8a04"}
-    return {"eawsLevel": 1, "level": "Low", "color": "#2e9e44"}
+        return {"eawsLevel": 2, "level": "Moderate", "color": "#60A5FA"}
+    return {"eawsLevel": 1, "level": "Low", "color": "#3B82F6"}
 
 
 def detect_avalanche_problems(f: dict[str, float], slope_angle: float) -> list[dict[str, str]]:
@@ -395,7 +395,7 @@ def predict(req: PredictRequest) -> dict[str, Any]:
             "terrainMultiplier": 0.0,
             "eawsLevel": 1,
             "level": "Low",
-            "color": "#2e9e44",
+            "color": "#3B82F6",
             "problems": [],
             "shapDrivers": [],
             "topFactors": [],
@@ -403,7 +403,7 @@ def predict(req: PredictRequest) -> dict[str, Any]:
             "terrainNote": "Open ocean / marine surface: avalanche release is physically impossible.",
             "explanation": "Non-applicable hazard: marine surface (elevation ≤ 0 m).",
             "source": "marine-physics-guard",
-            "modelVersion": schema.get("version", "2.0.0"),
+            "modelVersion": schema.get("model_version", schema.get("version", "3.0.0")),
         }
 
     f = build_feature_dict(req)
@@ -529,7 +529,7 @@ def predict(req: PredictRequest) -> dict[str, Any]:
 
     danger = classify_eaws(score, max(f["snow_depth_cm"], f["snowfall_24h_cm"]), req.slope_angle)
     if has_no_snow or is_hot_snowfree or req.slope_angle <= 1.0:
-        danger = {"eawsLevel": 1, "level": "Low", "color": "#5d7052"}
+        danger = {"eawsLevel": 1, "level": "Low", "color": "#3B82F6"}
 
     return {
         "score": score,
@@ -560,7 +560,7 @@ def predict(req: PredictRequest) -> dict[str, Any]:
         "terrainNote": terrain_note,
         "explanation": explanation,
         "source": source,
-        "modelVersion": schema.get("version", "2.0.0"),
+        "modelVersion": schema.get("model_version", schema.get("version", "3.0.0")),
         "optimalThreshold": schema.get("optimal_threshold"),
     }
 

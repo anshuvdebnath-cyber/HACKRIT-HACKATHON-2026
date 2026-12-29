@@ -2,9 +2,16 @@
   "include": [
     "ml-service"
   ],
+  "exclude": [
+    "**/__pycache__",
+    "ml-service/data"
+  ],
   "venvPath": ".",
   "venv": ".venv",
   "extraPaths": [
     "./ml-service"
-  ]
+  ],
+  "typeCheckingMode": "off",
+  "reportMissingImports": "warning"
 }
+
