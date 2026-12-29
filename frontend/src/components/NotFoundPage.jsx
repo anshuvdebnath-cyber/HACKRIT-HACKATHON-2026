@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { ArrowUpRight } from 'lucide-react';
 
 gsap.registerPlugin(useGSAP);
 
@@ -12,18 +11,11 @@ export default function NotFoundPage({ onGoHome }) {
     () => {
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from('.hv-full-404-digit', {
-          y: 48,
+        gsap.from('.hv-min-404', {
+          y: 28,
           autoAlpha: 0,
-          duration: 0.85,
-          stagger: 0.08,
-          ease: 'power3.out',
-        });
-        gsap.from('.hv-full-404-btn', {
-          y: 20,
-          autoAlpha: 0,
-          duration: 0.65,
-          delay: 0.28,
+          duration: 0.75,
+          stagger: 0.12,
           ease: 'power3.out',
         });
       });
@@ -35,62 +27,31 @@ export default function NotFoundPage({ onGoHome }) {
   return (
     <section
       ref={rootRef}
-      aria-label="404 Not Found"
-      className="fixed inset-0 z-50 flex h-dvh w-screen items-center justify-center overflow-hidden bg-transparent"
+      aria-label="404 Page not found"
+      className="fixed inset-0 z-50 flex h-dvh w-screen flex-col items-center justify-end overflow-hidden bg-[#000000] px-4"
     >
-      {/* Monumental full-viewport edge-to-edge 404 */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden"
-      >
-        <div
-          className="flex w-[108vw] items-center justify-between leading-[0.76] tracking-[-0.03em]"
+      {/* Centered giant crisp geometric white 404 */}
+      <div className="flex flex-1 w-full items-center justify-center">
+        <h1
+          className="hv-min-404 select-none text-center font-display font-light text-[#FFFFFF] leading-[0.88] tracking-[0.04em]"
           style={{
-            fontFamily: "'Anton', 'Plus Jakarta Sans', sans-serif",
-            fontSize: 'clamp(13rem, 48vw, 62rem)',
+            fontSize: 'clamp(7.5rem, 34vw, 31rem)',
           }}
         >
-          <span
-            className="hv-full-404-digit -ml-[4vw] block text-[#3B82F6]"
-            style={{
-              textShadow:
-                '0 0 60px rgba(59,130,246,0.55), 0 0 140px rgba(59,130,246,0.22)',
-              transform: 'scaleY(1.22)',
-            }}
-          >
-            4
-          </span>
-          <span
-            className="hv-full-404-digit block text-[#3B82F6]"
-            style={{
-              textShadow:
-                '0 0 68px rgba(59,130,246,0.6), 0 0 150px rgba(59,130,246,0.25)',
-              transform: 'scaleY(1.22)',
-            }}
-          >
-            0
-          </span>
-          <span
-            className="hv-full-404-digit -mr-[4vw] block text-[#3B82F6]"
-            style={{
-              textShadow:
-                '0 0 60px rgba(59,130,246,0.55), 0 0 140px rgba(59,130,246,0.22)',
-              transform: 'scaleY(1.22)',
-            }}
-          >
-            4
-          </span>
-        </div>
+          404
+        </h1>
       </div>
 
-      {/* Single centered redirect button */}
+      {/* Single bottom rounded dark button matching the exact reference silhouette */}
       <button
         type="button"
         onClick={onGoHome}
-        className="hv-full-404-btn hv-pill-white relative z-10 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-8 py-3 text-sm sm:text-base font-semibold cursor-pointer shadow-[0_20px_60px_rgba(5,7,11,0.75)]"
+        aria-label="Oops! Page not found. Return to home page."
+        className="hv-min-404 w-full max-w-[540px] rounded-t-[2.25rem] border-x border-t border-white/[0.06] bg-[#111111] px-8 pt-10 pb-[max(2.75rem,env(safe-area-inset-bottom))] text-center transition-colors duration-200 hover:bg-[#191919] hover:border-white/[0.14] cursor-pointer"
       >
-        <span>Go Back</span>
-        <ArrowUpRight className="w-4 h-4" />
+        <span className="font-display text-lg sm:text-2xl font-normal tracking-[-0.01em] text-[#EAEAEA]">
+          Oops! Page not found
+        </span>
       </button>
     </section>
   );
