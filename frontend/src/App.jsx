@@ -15,6 +15,7 @@ import ComparativeMatrix from './components/ComparativeMatrix';
 import ScenarioSimulator from './components/ScenarioSimulator';
 import SafetyAndHistoryPanel from './components/SafetyAndHistoryPanel';
 import ModelCardPanel from './components/ModelCardPanel';
+import NotFoundPage from './components/NotFoundPage';
 import {
   predictCustomCoordinate,
   fetchModelCard,
@@ -33,12 +34,34 @@ const DEFAULT_REGION = himalayaData.regions?.[0] || {
   elevation: 3950,
 };
 
+const PATH_TO_TAB = {
+  '/': 'home',
+  '/index.html': 'home',
+  '/overview': 'home',
+  '/map': 'map',
+  '/sectors': 'matrix',
+  '/what-if': 'simulator',
+  '/safety': 'safety',
+  '/model': 'model',
+  '/404': 'not-found',
+};
+
+function resolveTabFromPath(pathname) {
+  const clean = String(pathname || '/').replace(/\/+$/, '') || '/';
+  return PATH_TO_TAB[clean] || 'not-found';
+}
+
 export default function App() {
   const [activeSector, setActiveSector] = useState(null);
   const [modelCard, setModelCard] = useState(null);
   const [apiOnline, setApiOnline] = useState(true);
   const [isEvaluating, setIsEvaluating] = useState(false);
-  const [activeTab, setActiveTab] = useState('home');
+  const [activeTab, setActiveTab] = useState(() =>
+    typeof window !== 'undefined' ? resolveTabFromPath(window.location.pathname) : 'home'
+  );
+  const [missingPath, setMissingPath] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname : ''
+  );
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const bulletinRef = useRef(null);
@@ -46,6 +69,15 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.add('dark');
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setMissingPath(window.location.pathname);
+      setActiveTab(resolveTabFromPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   // Silky GSAP cross-fade + micro-lift on tab navigation (replaces glitchy slide)
@@ -67,6 +99,12 @@ export default function App() {
 
   const navigateTab = useCallback((nextTab) => {
     setActiveTab(nextTab);
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      const targetPath = nextTab === 'home' ? '/' : `/${nextTab === 'matrix' ? 'sectors' : nextTab === 'simulator' ? 'what-if' : nextTab}`;
+      if (resolveTabFromPath(window.location.pathname) === 'not-found' || targetPath !== window.location.pathname) {
+        window.history.pushState({}, '', targetPath);
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -221,7 +259,13 @@ export default function App() {
         }`}
       >
         <div ref={pageContainerRef}>
-          {activeTab === 'home' ? (
+          {activeTab === 'not-found' ? (
+            <NotFoundPage
+              missingPath={missingPath}
+              onGoHome={() => navigateTab('home')}
+              onOpenMap={() => navigateTab('map')}
+            />
+          ) : activeTab === 'home' ? (
             <LandingPage modelCard={modelCard} onNavigate={navigateTab} />
           ) : loading ? (
             <div className="hv-panel flex flex-col items-center justify-center gap-3 py-24">
