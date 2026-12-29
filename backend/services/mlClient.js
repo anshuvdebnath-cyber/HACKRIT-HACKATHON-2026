@@ -7,9 +7,11 @@
 
 const axios = require('axios');
 
-const RAW_ML_URL = (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
-// Avoid Windows IPv6 localhost (::1) 2-second fallback stall when connecting to local uvicorn
-const ML_SERVICE_URL = RAW_ML_URL.replace(/^http:\/\/localhost(?=:|\/|$)/i, 'http://127.0.0.1');
+function getMlBaseUrl() {
+  const raw = (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+  // Avoid Windows IPv6 localhost (::1) 2-second fallback stall when connecting to local uvicorn
+  return raw.replace(/^http:\/\/localhost(?=:|\/|$)/i, 'http://127.0.0.1');
+}
 
 function classifyEaws(score, snowDepthCm, slopeAngle) {
   if (snowDepthCm < 3 || slopeAngle <= 1) {
@@ -149,9 +151,10 @@ function offlinePhysicsFallback(p) {
 
 async function predictRisk(payload) {
   try {
-    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(ML_SERVICE_URL);
-    const res = await axios.post(`${ML_SERVICE_URL}/predict`, payload, {
-      timeout: isLocal ? 3500 : 8000,
+    const baseUrl = getMlBaseUrl();
+    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(baseUrl);
+    const res = await axios.post(`${baseUrl}/predict`, payload, {
+      timeout: isLocal ? 3500 : 10000,
       ...(isLocal ? { proxy: false } : {})
     });
     return res.data;
@@ -161,10 +164,11 @@ async function predictRisk(payload) {
 }
 
 async function getModelStatus() {
+  const baseUrl = getMlBaseUrl();
   try {
-    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(ML_SERVICE_URL);
-    const res = await axios.get(`${ML_SERVICE_URL}/health`, {
-      timeout: isLocal ? 2500 : 5000,
+    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(baseUrl);
+    const res = await axios.get(`${baseUrl}/health`, {
+      timeout: isLocal ? 2500 : 6000,
       ...(isLocal ? { proxy: false } : {})
     });
     return {
@@ -175,7 +179,7 @@ async function getModelStatus() {
       modelFamily: res.data.model_family,
       featuresCount: res.data.features_count,
       optimalThreshold: res.data.optimal_threshold,
-      url: ML_SERVICE_URL
+      url: baseUrl
     };
   } catch (_err) {
     return {
@@ -185,15 +189,16 @@ async function getModelStatus() {
       modelLoaded: false,
       modelFamily: 'physics-baseline',
       featuresCount: 0,
-      url: ML_SERVICE_URL
+      url: baseUrl
     };
   }
 }
 
 async function getModelCard() {
-  const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(ML_SERVICE_URL);
-  const res = await axios.get(`${ML_SERVICE_URL}/model-card`, {
-    timeout: isLocal ? 3000 : 6000,
+  const baseUrl = getMlBaseUrl();
+  const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(baseUrl);
+  const res = await axios.get(`${baseUrl}/model-card`, {
+    timeout: isLocal ? 3000 : 8000,
     ...(isLocal ? { proxy: false } : {})
   });
   return res.data;
