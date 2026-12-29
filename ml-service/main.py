@@ -209,14 +209,33 @@ def terrain_multiplier(
     return float(mult), note, lee_align
 
 
-def classify_eaws(score_0_100: float, snow_depth_cm: float, slope_angle: float) -> dict[str, Any]:
+def is_extreme_eaws5_storm(f: dict[str, float]) -> bool:
+    """
+    SLF / EAWS Level 5 ('Very High') extraordinary hazard gate.
+    Prevents routine Level 4 winter snowpacks on steep slopes from saturating
+    to Level 5 without extreme storm loading, wind transport, or rain-on-snow.
+    """
+    return bool(
+        f["snowfall_72h_cm"] >= 75.0
+        or f["snowfall_24h_cm"] >= 45.0
+        or f["rain_on_snow_idx"] >= 30.0
+        or (f["snowfall_24h_cm"] >= 30.0 and f["wind_72h_max_ms"] >= 14.0)
+    )
+
+
+def classify_eaws(
+    score_0_100: float,
+    snow_depth_cm: float,
+    slope_angle: float,
+    allow_l5: bool = True,
+) -> dict[str, Any]:
     """
     Map 0-100 calibrated hazard index onto the internationally recognized
     EAWS 5-Level Avalanche Danger Scale (also aligned with DGRE advisory tiers).
     """
     if snow_depth_cm < 3.0 or slope_angle <= 1.0:
         return {"eawsLevel": 1, "level": "Low", "color": "#3B82F6"}
-    if score_0_100 >= 82.0:
+    if allow_l5 and score_0_100 >= 82.0:
         return {"eawsLevel": 5, "level": "Very High", "color": "#DC2626"}
     if score_0_100 >= 62.0:
         return {"eawsLevel": 4, "level": "High", "color": "#EF4444"}
@@ -476,6 +495,9 @@ def predict(req: PredictRequest) -> dict[str, Any]:
     has_no_snow = f["snow_depth_cm"] < 2.0 and f["snowfall_24h_cm"] < 2.0 and f["snowfall_72h_cm"] < 3.0
     is_hot_snowfree = f["temp_mean_c"] >= 15.0 and f["snow_depth_cm"] < 5.0 and f["snowfall_24h_cm"] < 1.0
 
+    allow_l5 = is_extreme_eaws5_storm(f)
+    l5_gated = False
+
     if req.elevation_m is not None and req.elevation_m <= 0.0:
         final_prob = 0.0
         score = 0.0
@@ -505,14 +527,21 @@ def predict(req: PredictRequest) -> dict[str, Any]:
                 f"no avalanche fuel present. {terrain_note}"
             )
     else:
-        # Combine calibrated expected-danger score (raw_prob) with physical terrain factor
+        # Combine expected-danger index (raw_prob for v3 multi-class) with physical terrain factor
         base_index = raw_prob if source == "xgboost-v3-eaws" else cal_prob
         final_prob = float(np.clip(base_index * t_mult, 0.005, 0.99))
         # Guard against NaN/Inf in edge cases
         if not math.isfinite(final_prob):
             final_prob = 0.0
         score = round(float(np.clip(final_prob * 100.0, 0.5, 99.0)), 1)
-        danger_preview = classify_eaws(score, max(f["snow_depth_cm"], f["snowfall_24h_cm"]), req.slope_angle)
+        # SLF/EAWS Level 5 gate: cap at top of High (L4, 81.0) without extreme storm loading
+        if score >= 82.0 and not allow_l5:
+            score = 81.0
+            final_prob = min(final_prob, 0.81)
+            l5_gated = True
+        danger_preview = classify_eaws(
+            score, max(f["snow_depth_cm"], f["snowfall_24h_cm"]), req.slope_angle, allow_l5=allow_l5
+        )
         prob_str = ", ".join(p["type"] for p in problems) if problems else "no acute storm problem flagged"
         top_drv = shap_drivers[0] if shap_drivers else None
         drv_txt = (
@@ -521,13 +550,16 @@ def predict(req: PredictRequest) -> dict[str, Any]:
             if top_drv
             else ""
         )
+        gate_note = " Capped at EAWS 4 (High): extraordinary Level 5 storm criteria not met." if l5_gated else ""
         explanation = (
-            f"EAWS {danger_preview['eawsLevel']} ({danger_preview['level']}): calibrated weather-snowpack release probability "
+            f"EAWS {danger_preview['eawsLevel']} ({danger_preview['level']}): calibrated weather-snowpack Considerable+ probability "
             f"{cal_prob*100:.0f}% adjusted by {t_mult:.2f}× terrain factor ({req.slope_angle:.1f}° slope). "
-            f"Active problems: {prob_str}.{drv_txt}"
+            f"Active problems: {prob_str}.{gate_note}{drv_txt}"
         )
 
-    danger = classify_eaws(score, max(f["snow_depth_cm"], f["snowfall_24h_cm"]), req.slope_angle)
+    danger = classify_eaws(
+        score, max(f["snow_depth_cm"], f["snowfall_24h_cm"]), req.slope_angle, allow_l5=allow_l5
+    )
     if has_no_snow or is_hot_snowfree or req.slope_angle <= 1.0:
         danger = {"eawsLevel": 1, "level": "Low", "color": "#3B82F6"}
 
@@ -541,6 +573,7 @@ def predict(req: PredictRequest) -> dict[str, Any]:
         "eawsLevel": danger["eawsLevel"],
         "level": danger["level"],
         "color": danger["color"],
+        "l5Gated": l5_gated,
         "problems": problems,
         "shapBaseValue": round(base_value, 4),
         "shapDrivers": shap_drivers[:10],

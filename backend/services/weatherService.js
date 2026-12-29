@@ -82,13 +82,116 @@ const CURRENT_VARS = [
   'weather_code'
 ].join(',');
 
-function buildForecastUrl(lats, lngs, model = 'ecmwf_ifs') {
+const ENSEMBLE_MODELS = ['ecmwf_ifs', 'gfs_seamless', 'icon_global'];
+
+function buildForecastUrl(lats, lngs, model = ENSEMBLE_MODELS.join(',')) {
   const modelParam = model ? `&models=${model}` : '';
   return (
     `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}` +
     `&current=${CURRENT_VARS}&hourly=${HOURLY_VARS}` +
     `&wind_speed_unit=ms&timezone=auto&past_days=7&forecast_days=2${modelParam}`
   );
+}
+
+function median(arr, fallback = 0) {
+  if (!arr.length) return fallback;
+  const s = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+/**
+ * Resolve hourly arrays across one or multiple Open-Meteo models.
+ * Single-model responses use plain keys (e.g. `temperature_2m`).
+ * Multi-model responses suffix each model (e.g. `temperature_2m_ecmwf_ifs`).
+ */
+function blendHourlySeries(hourly, varName, models, mode = 'mean') {
+  if (!hourly || typeof hourly !== 'object') return [];
+  if (Array.isArray(hourly[varName])) return hourly[varName];
+  const seriesList = models
+    .map((m) => hourly[`${varName}_${m}`])
+    .filter((a) => Array.isArray(a) && a.length > 0);
+  if (seriesList.length === 0) return [];
+  if (seriesList.length === 1) return seriesList[0];
+
+  const len = Math.max(...seriesList.map((a) => a.length));
+  const out = new Array(len);
+  for (let i = 0; i < len; i++) {
+    const vals = [];
+    for (const s of seriesList) {
+      const v = s[i];
+      if (typeof v === 'number' && Number.isFinite(v)) vals.push(v);
+    }
+    if (vals.length === 0) {
+      out[i] = null;
+    } else if (mode === 'median') {
+      out[i] = median(vals);
+    } else if (mode === 'max') {
+      out[i] = Math.max(...vals);
+    } else {
+      out[i] = mean(vals);
+    }
+  }
+  return out;
+}
+
+function computeEnsembleMeta(hourly, hi, requestedModels) {
+  if (!hourly || typeof hourly !== 'object') return null;
+  const activeModels = requestedModels.filter(
+    (m) => Array.isArray(hourly[`temperature_2m_${m}`]) && hourly[`temperature_2m_${m}`].some((v) => typeof v === 'number')
+  );
+  if (activeModels.length <= 1) {
+    return {
+      models: activeModels.length ? activeModels : requestedModels.slice(0, 1),
+      modelCount: activeModels.length || 1,
+      tempSpreadC: 0,
+      snowDepthSpreadCm: 0,
+      snowfall24hSpreadCm: 0,
+      agreementPct: 100,
+      confidence: 'single-model',
+      perModel: []
+    };
+  }
+
+  const perModel = activeModels.map((m) => {
+    const tArr = hourly[`temperature_2m_${m}`];
+    const sdArr = hourly[`snow_depth_${m}`];
+    const sfArr = sliceWindow(hourly[`snowfall_${m}`], hi, 24);
+    const wArr = hourly[`wind_speed_10m_${m}`];
+    return {
+      model: m,
+      tempC: typeof tArr?.[hi] === 'number' ? round1(tArr[hi]) : null,
+      snowDepthCm: typeof sdArr?.[hi] === 'number' ? round1(sdArr[hi] * 100) : null,
+      snowfall24hCm: sfArr.length ? round1(sum(sfArr)) : 0,
+      windMs: typeof wArr?.[hi] === 'number' ? round1(wArr[hi]) : null
+    };
+  });
+
+  const temps = perModel.map((p) => p.tempC).filter((v) => typeof v === 'number');
+  const depths = perModel.map((p) => p.snowDepthCm).filter((v) => typeof v === 'number');
+  const sfs = perModel.map((p) => p.snowfall24hCm).filter((v) => typeof v === 'number');
+
+  const tempSpreadC = temps.length >= 2 ? round1(Math.max(...temps) - Math.min(...temps)) : 0;
+  const snowDepthSpreadCm = depths.length >= 2 ? round1(Math.max(...depths) - Math.min(...depths)) : 0;
+  const snowfall24hSpreadCm = sfs.length >= 2 ? round1(Math.max(...sfs) - Math.min(...sfs)) : 0;
+
+  // Penalize wide inter-model spread across steep mountain grids
+  const tPenalty = Math.min(35, tempSpreadC * 2.2);
+  const dPenalty = Math.min(35, snowDepthSpreadCm * 0.18);
+  const sPenalty = Math.min(30, snowfall24hSpreadCm * 1.4);
+  const agreementPct = Math.round(Math.max(15, Math.min(100, 100 - (tPenalty + dPenalty + sPenalty) * 0.85)));
+  const confidence = agreementPct >= 75 ? 'high' : agreementPct >= 50 ? 'moderate' : 'low';
+
+  return {
+    models: activeModels,
+    modelCount: activeModels.length,
+    tempSpreadC,
+    snowDepthSpreadCm,
+    snowfall24hSpreadCm,
+    agreementPct,
+    confidence,
+    perModel
+  };
 }
 
 function degToCompass(deg) {
@@ -226,27 +329,61 @@ function normalizeWeatherData(apiData, targetElevation = null) {
   const modelElevation = apiData.elevation ?? null;
   const hi = findCurrentHourIndex(times, current.time);
 
-  // Rolling antecedent windows ending strictly at current observation hour
-  const t24 = sliceWindow(hourly.temperature_2m, hi, 24);
-  const tPrev = sliceWindow(hourly.temperature_2m, Math.max(0, hi - 72), 24);
-  const sf24 = sliceWindow(hourly.snowfall, hi, 24);
-  const sf48 = sliceWindow(hourly.snowfall, hi, 48);
-  const sf72 = sliceWindow(hourly.snowfall, hi, 72);
-  const sf7d = sliceWindow(hourly.snowfall, hi, 168);
-  const r24 = sliceWindow(hourly.rain, hi, 24);
-  const r72 = sliceWindow(hourly.rain, hi, 72);
-  const w24 = sliceWindow(hourly.wind_speed_10m, hi, 24);
-  const w72 = sliceWindow(hourly.wind_speed_10m, hi, 72);
-  const g24 = sliceWindow(hourly.wind_gusts_10m, hi, 24);
-  const rh24 = sliceWindow(hourly.relative_humidity_2m, hi, 24);
-  const sd72 = sliceWindow(hourly.snow_depth, hi, 72); // meters
-  const sw24 = sliceWindow(hourly.shortwave_radiation, hi, 24);
-  const frz24 = sliceWindow(hourly.freezing_level_height, hi, 24);
-  const soil24 = sliceWindow(hourly.soil_temperature_0_to_7cm, hi, 24);
+  const requestedModels = Array.isArray(apiData._models) && apiData._models.length
+    ? apiData._models
+    : ENSEMBLE_MODELS;
 
-  const tempRaw = current.temperature_2m ?? (t24.length ? t24[t24.length - 1] : null);
-  const dewRaw = current.dew_point_2m ?? null;
-  const pressRaw = current.surface_pressure ?? null;
+  // Blend multi-model hourly series: median for topography-sensitive snow_depth/freezing_level,
+  // mean across available global models for continuous meteorological fields.
+  const hTemp = blendHourlySeries(hourly, 'temperature_2m', requestedModels, 'mean');
+  const hDew = blendHourlySeries(hourly, 'dew_point_2m', requestedModels, 'mean');
+  const hRh = blendHourlySeries(hourly, 'relative_humidity_2m', requestedModels, 'mean');
+  const hSnowfall = blendHourlySeries(hourly, 'snowfall', requestedModels, 'mean');
+  const hRain = blendHourlySeries(hourly, 'rain', requestedModels, 'mean');
+  const hSnowDepth = blendHourlySeries(hourly, 'snow_depth', requestedModels, 'median');
+  const hWind = blendHourlySeries(hourly, 'wind_speed_10m', requestedModels, 'mean');
+  const hGust = blendHourlySeries(hourly, 'wind_gusts_10m', requestedModels, 'mean');
+  const hPress = blendHourlySeries(hourly, 'surface_pressure', requestedModels, 'mean');
+  const hSw = blendHourlySeries(hourly, 'shortwave_radiation', requestedModels, 'mean');
+  const hFrz = blendHourlySeries(hourly, 'freezing_level_height', requestedModels, 'median');
+  const hSoil = blendHourlySeries(hourly, 'soil_temperature_0_to_7cm', requestedModels, 'mean');
+
+  const ensemble = computeEnsembleMeta(hourly, hi, requestedModels);
+  const isEnsemble = Boolean(ensemble && ensemble.modelCount > 1);
+
+  // Rolling antecedent windows ending strictly at current observation hour
+  const t24 = sliceWindow(hTemp, hi, 24);
+  const tPrev = sliceWindow(hTemp, Math.max(0, hi - 72), 24);
+  const sf24 = sliceWindow(hSnowfall, hi, 24);
+  const sf48 = sliceWindow(hSnowfall, hi, 48);
+  const sf72 = sliceWindow(hSnowfall, hi, 72);
+  const sf7d = sliceWindow(hSnowfall, hi, 168);
+  const r24 = sliceWindow(hRain, hi, 24);
+  const r72 = sliceWindow(hRain, hi, 72);
+  const w24 = sliceWindow(hWind, hi, 24);
+  const w72 = sliceWindow(hWind, hi, 72);
+  const g24 = sliceWindow(hGust, hi, 24);
+  const rh24 = sliceWindow(hRh, hi, 24);
+  const sd72 = sliceWindow(hSnowDepth, hi, 72); // meters
+  const sw24 = sliceWindow(hSw, hi, 24);
+  const frz24 = sliceWindow(hFrz, hi, 24);
+  const soil24 = sliceWindow(hSoil, hi, 24);
+
+  const pickAtHi = (arr, fallback) =>
+    (hi >= 0 && typeof arr?.[hi] === 'number' && Number.isFinite(arr[hi]) ? arr[hi] : fallback);
+
+  const tempRaw = isEnsemble
+    ? pickAtHi(hTemp, current.temperature_2m ?? (t24.length ? t24[t24.length - 1] : null))
+    : (current.temperature_2m ?? (t24.length ? t24[t24.length - 1] : null));
+  const dewRaw = isEnsemble
+    ? pickAtHi(hDew, current.dew_point_2m ?? null)
+    : (current.dew_point_2m ?? null);
+  const pressRaw = isEnsemble
+    ? pickAtHi(hPress, current.surface_pressure ?? null)
+    : (current.surface_pressure ?? null);
+  const rhNow = isEnsemble
+    ? pickAtHi(hRh, current.relative_humidity_2m ?? (rh24.length ? mean(rh24) : null))
+    : (current.relative_humidity_2m ?? (rh24.length ? mean(rh24) : null));
 
   const elevAdj = applyElevationCorrection(tempRaw, dewRaw, pressRaw, modelElevation, targetElevation);
   const dzShift = (elevAdj.corrected && modelElevation != null && targetElevation != null)
@@ -260,17 +397,19 @@ function normalizeWeatherData(apiData, targetElevation = null) {
   const tempTrend72 = tempMean24 - tempPrevMean;
 
   // Snowpack depth in cm (Open-Meteo hourly.snow_depth is meters)
-  const sdNowM = (hi >= 0 && Array.isArray(hourly.snow_depth) && typeof hourly.snow_depth[hi] === 'number')
-    ? hourly.snow_depth[hi]
+  const sdNowM = (hi >= 0 && typeof hSnowDepth[hi] === 'number')
+    ? hSnowDepth[hi]
     : (sd72.length ? sd72[sd72.length - 1] : 0);
   const sd72AgoM = sd72.length ? sd72[0] : sdNowM;
   const snowDepthCm = Math.max(0, sdNowM * 100);
   const snowDepthChg72Cm = (sdNowM - sd72AgoM) * 100;
 
-  const windNowMs = current.wind_speed_10m ?? mean(w24, 0);
+  const windNowMs = isEnsemble
+    ? pickAtHi(hWind, current.wind_speed_10m ?? mean(w24, 0))
+    : (current.wind_speed_10m ?? mean(w24, 0));
   const windMeanMs = mean(w24, windNowMs);
   const windMaxMs = Math.max(windNowMs, max(w24, windNowMs));
-  const windGustMs = Math.max(windMaxMs, current.wind_gusts_10m ?? 0, max(g24, windMaxMs));
+  const windGustMs = Math.max(windMaxMs, isEnsemble ? pickAtHi(hGust, 0) : (current.wind_gusts_10m ?? 0), max(g24, windMaxMs));
   const wind72MaxMs = Math.max(windMaxMs, max(w72, windMaxMs));
   const windDirDeg = current.wind_direction_10m ?? null;
 
@@ -279,11 +418,11 @@ function normalizeWeatherData(apiData, targetElevation = null) {
   if (hi >= 0 && times.length > 0) {
     const startIdx = Math.max(0, hi - 72);
     for (let i = startIdx; i <= hi; i += 3) {
-      const rawT = hourly.temperature_2m?.[i];
-      const rawSf = hourly.snowfall?.[i];
-      const rawR = hourly.rain?.[i];
-      const rawW = hourly.wind_speed_10m?.[i];
-      const rawSd = hourly.snow_depth?.[i];
+      const rawT = hTemp[i];
+      const rawSf = hSnowfall[i];
+      const rawR = hRain[i];
+      const rawW = hWind[i];
+      const rawSd = hSnowDepth[i];
       series72h.push({
         time: times[i],
         tempC: typeof rawT === 'number' ? round1(rawT + dzShift) : null,
@@ -294,6 +433,10 @@ function normalizeWeatherData(apiData, targetElevation = null) {
       });
     }
   }
+
+  const weatherModelLabel = isEnsemble
+    ? `ensemble(${ensemble.models.join('+')})`
+    : (apiData._model || 'ecmwf_ifs');
 
   return {
     available: true,
@@ -307,8 +450,8 @@ function normalizeWeatherData(apiData, targetElevation = null) {
     temp_min_c: round1(tempMin24),
     temp_trend_72h_c: round1(tempTrend72),
     dewpoint_c: elevAdj.dewC != null ? round1(elevAdj.dewC) : null,
-    rh_pct: current.relative_humidity_2m != null ? round1(current.relative_humidity_2m) : (rh24.length ? round1(mean(rh24)) : null),
-    humidity: current.relative_humidity_2m != null ? Math.round(current.relative_humidity_2m) : (rh24.length ? Math.round(mean(rh24)) : null),
+    rh_pct: rhNow != null ? round1(rhNow) : null,
+    humidity: rhNow != null ? Math.round(rhNow) : null,
     pressure_hpa: elevAdj.pressHpa != null ? round1(elevAdj.pressHpa) : null,
 
     wind_speed_ms: round1(windNowMs),
@@ -343,7 +486,8 @@ function normalizeWeatherData(apiData, targetElevation = null) {
     series72h,
     observationTime: current.time || null,
     source: 'open-meteo-live',
-    weatherModel: apiData._model || 'ecmwf_ifs',
+    weatherModel: weatherModelLabel,
+    ensemble,
     fetchedAt: new Date().toISOString()
   };
 }
@@ -367,19 +511,27 @@ async function getLiveWeather(lat, lng, forceRefresh = false, targetElevation = 
   const t0 = Date.now();
   try {
     let response;
-    let usedModel = 'ecmwf_ifs';
+    let usedModels = ENSEMBLE_MODELS;
+    let usedModelLabel = 'ensemble';
     try {
-      response = await fetchWithRetry(buildForecastUrl(lat, lng, 'ecmwf_ifs'), 12000, 1);
+      response = await fetchWithRetry(buildForecastUrl(lat, lng, ENSEMBLE_MODELS.join(',')), 12000, 1);
     } catch {
-      usedModel = 'open-meteo-default';
-      response = await fetchWithRetry(buildForecastUrl(lat, lng, ''), 12000, 1);
+      try {
+        usedModels = ['ecmwf_ifs'];
+        usedModelLabel = 'ecmwf_ifs';
+        response = await fetchWithRetry(buildForecastUrl(lat, lng, 'ecmwf_ifs'), 12000, 1);
+      } catch {
+        usedModels = [];
+        usedModelLabel = 'open-meteo-default';
+        response = await fetchWithRetry(buildForecastUrl(lat, lng, ''), 12000, 1);
+      }
     }
-    const payload = { ...(response.data || {}), _model: usedModel };
+    const payload = { ...(response.data || {}), _model: usedModelLabel, _models: usedModels };
     const weather = normalizeWeatherData(payload, targetElevation);
     weatherCache.set(cacheKey, { timestamp: now, data: weather });
     addLog(
       'OPEN-METEO',
-      `Single fetch OK (${lat}, ${lng}, ${usedModel}) · obs=${weather.observationTime || 'n/a'} · ${Date.now() - t0}ms`
+      `Single fetch OK (${lat}, ${lng}, ${weather.weatherModel}) · obs=${weather.observationTime || 'n/a'} · ${Date.now() - t0}ms`
     );
     return { ...weather, cacheAgeSec: 0 };
   } catch (err) {
@@ -414,21 +566,36 @@ async function fetchBatchWeather(villages, forceRefresh = false) {
   try {
     const lats = missing.map(v => v.lat).join(',');
     const lngs = missing.map(v => v.lng).join(',');
-    const url = buildForecastUrl(lats, lngs);
-    const response = await fetchWithRetry(url, 14000, 1);
+    let response;
+    let usedModels = ENSEMBLE_MODELS;
+    let usedModelLabel = 'ensemble';
+    try {
+      response = await fetchWithRetry(buildForecastUrl(lats, lngs, ENSEMBLE_MODELS.join(',')), 15000, 1);
+    } catch {
+      usedModels = ['ecmwf_ifs'];
+      usedModelLabel = 'ecmwf_ifs';
+      response = await fetchWithRetry(buildForecastUrl(lats, lngs, 'ecmwf_ifs'), 14000, 1);
+    }
     const items = Array.isArray(response.data) ? response.data : [response.data];
 
     let sampleObs = 'n/a';
+    let sampleModel = usedModelLabel;
     for (let i = 0; i < missing.length; i++) {
       const v = missing[i];
-      const w = normalizeWeatherData(items[i] || {}, v.elevation ?? null);
-      if (i === 0 && w.observationTime) sampleObs = w.observationTime;
+      const w = normalizeWeatherData(
+        { ...(items[i] || {}), _model: usedModelLabel, _models: usedModels },
+        v.elevation ?? null
+      );
+      if (i === 0) {
+        if (w.observationTime) sampleObs = w.observationTime;
+        sampleModel = w.weatherModel;
+      }
       weatherCache.set(makeCacheKey(v.lat, v.lng, v.elevation ?? null), { timestamp: now, data: w });
       map.set(v.id, { ...w, cacheAgeSec: 0 });
     }
     addLog(
       'OPEN-METEO',
-      `Batch fetch OK (${missing.length} sectors) · HTTP ${response.status} · obs=${sampleObs} · ${Date.now() - t0}ms`
+      `Batch fetch OK (${missing.length} sectors, ${sampleModel}) · HTTP ${response.status} · obs=${sampleObs} · ${Date.now() - t0}ms`
     );
   } catch (err) {
     addLog('OPEN-METEO', `Batch fetch failed (${missing.length} sectors): ${err.message}`, 'warn');

@@ -119,7 +119,7 @@ def main() -> int:
         st_rel, _ = http_json(f"{ml_base}/reload", "POST", {})
         check("ML /reload disabled in production (403)", st_rel == 403, f"status={st_rel}")
 
-        # Storm slab scenario
+        # Storm slab scenario (extreme 72h loading + strong wind -> allowed to hit L5 if model agrees)
         st, storm = http_json(f"{ml_base}/predict", "POST", {
             "temp_mean_c": -6, "temp_max_c": -3, "temp_min_c": -10,
             "dewpoint_c": -7, "rh_pct": 88, "pressure_hpa": 620,
@@ -130,6 +130,20 @@ def main() -> int:
         })
         check("Storm slab -> XGBoost v3 EAWS", st == 200 and storm.get("source") == "xgboost-v3-eaws", f"score={storm.get('score')}, L{storm.get('eawsLevel')}")
         check("Storm slab returns real TreeSHAP drivers", len(storm.get("shapDrivers", [])) > 0 and all("shap" in d for d in storm["shapDrivers"]))
+
+        # Routine deep-winter low-wind storm (must NOT falsely trigger Level 5!)
+        st, mod_l4 = http_json(f"{ml_base}/predict", "POST", {
+            "temp_mean_c": -16, "temp_max_c": -12, "temp_min_c": -20,
+            "snowfall_24h_cm": 25, "snowfall_48h_cm": 42, "snowfall_72h_cm": 57, "snowfall_7d_cm": 95,
+            "rain_24h_mm": 0, "snow_depth_cm": 220,
+            "wind_mean_ms": 1.5, "wind_max_ms": 2.4, "wind_72h_max_ms": 3.0,
+            "slope_angle": 38, "month": 12,
+        })
+        check(
+            "Level 5 gate blocks low-wind routine winter pack (<= L4, score <= 81.0)",
+            st == 200 and mod_l4.get("eawsLevel", 5) <= 4 and mod_l4.get("score", 99) <= 81.0,
+            f"score={mod_l4.get('score')}, L{mod_l4.get('eawsLevel')}, l5Gated={mod_l4.get('l5Gated')}",
+        )
 
         # Bare ground dry summer
         st, dry = http_json(f"{ml_base}/predict", "POST", {

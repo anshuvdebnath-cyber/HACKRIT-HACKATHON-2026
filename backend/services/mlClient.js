@@ -13,15 +13,20 @@ function getMlBaseUrl() {
   return raw.replace(/^http:\/\/localhost(?=:|\/|$)/i, 'http://127.0.0.1');
 }
 
-function classifyEaws(score, snowDepthCm, slopeAngle) {
+function isExtremeEaws5Storm(sf24, sf72, r24, sd, w72) {
+  const ros = sd >= 5 ? r24 : 0;
+  return sf72 >= 75 || sf24 >= 45 || ros >= 30 || (sf24 >= 30 && w72 >= 14);
+}
+
+function classifyEaws(score, snowDepthCm, slopeAngle, allowL5 = true) {
   if (snowDepthCm < 3 || slopeAngle <= 1) {
-    return { eawsLevel: 1, level: 'Low', color: '#2e9e44' };
+    return { eawsLevel: 1, level: 'Low', color: '#3B82F6' };
   }
-  if (score >= 82) return { eawsLevel: 5, level: 'Very High', color: '#7f1d1d' };
-  if (score >= 62) return { eawsLevel: 4, level: 'High', color: '#dc2626' };
-  if (score >= 42) return { eawsLevel: 3, level: 'Considerable', color: '#d97706' };
-  if (score >= 22) return { eawsLevel: 2, level: 'Moderate', color: '#ca8a04' };
-  return { eawsLevel: 1, level: 'Low', color: '#2e9e44' };
+  if (allowL5 && score >= 82) return { eawsLevel: 5, level: 'Very High', color: '#DC2626' };
+  if (score >= 62) return { eawsLevel: 4, level: 'High', color: '#EF4444' };
+  if (score >= 42) return { eawsLevel: 3, level: 'Considerable', color: '#F4F7FB' };
+  if (score >= 22) return { eawsLevel: 2, level: 'Moderate', color: '#60A5FA' };
+  return { eawsLevel: 1, level: 'Low', color: '#3B82F6' };
 }
 
 function offlinePhysicsFallback(p) {
@@ -105,8 +110,14 @@ function offlinePhysicsFallback(p) {
   const warmC = Math.min(1, Math.max(0, (tMax + 1) / 8)) * 0.08;
   const baseProb = Math.min(0.92, 0.04 + newSnowC + windC + depthC + rosC + warmC);
   const finalProb = Math.min(0.99, Math.max(0.005, baseProb * tMult));
-  const score = Math.round(finalProb * 1000) / 10;
-  const danger = classifyEaws(score, Math.max(sd, sf24), slope);
+  const allowL5 = isExtremeEaws5Storm(sf24, sf72, r24, sd, w72);
+  let score = Math.round(finalProb * 1000) / 10;
+  let l5Gated = false;
+  if (score >= 82 && !allowL5) {
+    score = 81;
+    l5Gated = true;
+  }
+  const danger = classifyEaws(score, Math.max(sd, sf24), slope, allowL5);
 
   const items = [
     { feature: 'snowfall_72h_cm', name: '72h Storm Loading', value: Math.round(sf72 * 10) / 10, unit: 'cm', contrib: newSnowC },
@@ -139,6 +150,7 @@ function offlinePhysicsFallback(p) {
     terrainAdjustedProbability: Math.round(finalProb * 1000) / 1000,
     terrainMultiplier: Math.round(tMult * 100) / 100,
     ...danger,
+    l5Gated,
     problems,
     shapDrivers: drivers,
     topFactors: drivers,

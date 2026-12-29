@@ -109,6 +109,7 @@ async function computeVillageTelemetry(village, weatherOverride = null, forceRef
       terrainAdjustedProbability: mlOutput.terrainAdjustedProbability,
       terrainMultiplier: mlOutput.terrainMultiplier,
       leewardAlignment: mlOutput.leewardAlignment,
+      l5Gated: Boolean(mlOutput.l5Gated),
       problems: mlOutput.problems || []
     },
     floodRisk: floodCalc,
@@ -195,7 +196,10 @@ router.get('/live-feed', async (req, res) => {
             snowDepthCm: target.weather?.snow_depth_cm ?? 0,
             snowfall24hCm: target.weather?.snowfall_24h_cm ?? 0,
             observationTime: target.weather?.observationTime || null,
-            weatherSource: target.weather?.source || 'unavailable'
+            weatherSource: target.weather?.source || 'unavailable',
+            weatherModel: target.weather?.weatherModel || null,
+            ensembleConfidence: target.weather?.ensemble?.confidence || null,
+            ensembleAgreementPct: target.weather?.ensemble?.agreementPct ?? null
           }
         : null,
       network: {
