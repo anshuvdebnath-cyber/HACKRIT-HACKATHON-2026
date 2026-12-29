@@ -235,7 +235,7 @@ export default function App() {
               <ServerOff className="w-8 h-8 mx-auto hv-muted" />
               <h2 className="font-display text-xl font-semibold hv-ink">API Service Unreachable</h2>
               <p className="text-xs leading-relaxed hv-muted">
-                The live <code className="font-mono px-1.5 py-0.5 rounded bg-white/10 text-[#F4F7FB]">/api</code> backend did not respond on this deployment. If running on Vercel, make sure the project is deployed from the repo root with <b>Services</b> (<code className="font-mono text-[#F4F7FB]">vercel.json</code>), not as a frontend-only folder. Locally, run <code className="font-mono px-1.5 py-0.5 rounded bg-white/10 text-[#F4F7FB]">npm run dev:all</code>.
+                Live telemetry is temporarily unavailable. Tap <b>Retry</b> to reconnect to the real-time weather ensemble and XGBoost v3 model.
               </p>
               <div className="flex justify-center gap-2 pt-2">
                 <button

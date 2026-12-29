@@ -112,56 +112,66 @@ function makeTimeout(ms = 8000) {
   return undefined;
 }
 
+const PRODUCTION_API_FALLBACK = 'https://him-vigil.vercel.app/api';
+let cachedWorkingBase = null;
+
 function getApiBases() {
   if (typeof window === 'undefined') return ['/api'];
+  const configured = import.meta.env?.VITE_API_URL
+    ? String(import.meta.env.VITE_API_URL).replace(/\/$/, '')
+    : null;
   const host = window.location.hostname;
   const isLocal = host === 'localhost' || host === '127.0.0.1';
-  return isLocal ? ['/api', 'http://127.0.0.1:5000/api'] : ['/api'];
+  const candidates = [];
+  if (cachedWorkingBase) candidates.push(cachedWorkingBase);
+  if (configured) candidates.push(configured.endsWith('/api') ? configured : `${configured}/api`);
+  candidates.push('/api');
+  if (isLocal) {
+    candidates.push('http://127.0.0.1:5000/api');
+  } else if (window.location.origin !== 'https://him-vigil.vercel.app') {
+    candidates.push(PRODUCTION_API_FALLBACK);
+  }
+  return Array.from(new Set(candidates));
 }
 
-async function apiGet(endpoint, timeoutMs = 10000) {
-  const signal = makeTimeout(timeoutMs);
-  const opts = signal ? { signal } : {};
+async function apiRequest(endpoint, { method = 'GET', body = null, timeoutMs = 15000 } = {}) {
+  let lastApiError = null;
   for (const base of getApiBases()) {
+    const signal = makeTimeout(timeoutMs);
+    const opts = {
+      method,
+      ...(body !== null
+        ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+        : {}),
+      ...(signal ? { signal } : {}),
+    };
     try {
       const res = await fetch(`${base}${endpoint}`, opts);
-      if (res.ok) return await res.json();
-      if (res.status === 404 || res.status === 400) {
+      if (res.ok) {
+        cachedWorkingBase = base;
+        return await res.json();
+      }
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('application/json') && (res.status === 400 || res.status === 404)) {
         const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.error || `HTTP ${res.status}`);
+        lastApiError = new Error(errBody.error || `HTTP ${res.status}`);
+        throw lastApiError;
       }
+      // Plain-text 404 (e.g. frontend-only static Vercel host) -> try next API base
     } catch (err) {
-      if (err.message && !err.message.includes('fetch') && !err.name?.includes('Timeout')) {
-        throw err;
-      }
+      if (err === lastApiError) throw err;
+      // Network/timeout/CORS error -> try next API base
     }
   }
   return null;
 }
 
-async function apiPost(endpoint, body, timeoutMs = 12000) {
-  const signal = makeTimeout(timeoutMs);
-  const opts = {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    ...(signal ? { signal } : {}),
-  };
-  for (const base of getApiBases()) {
-    try {
-      const res = await fetch(`${base}${endpoint}`, opts);
-      if (res.ok) return await res.json();
-      if (res.status === 400 || res.status === 404) {
-        const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.error || `HTTP ${res.status}`);
-      }
-    } catch (err) {
-      if (err.message && !err.message.includes('fetch') && !err.name?.includes('Timeout')) {
-        throw err;
-      }
-    }
-  }
-  return null;
+async function apiGet(endpoint, timeoutMs = 15000) {
+  return apiRequest(endpoint, { method: 'GET', timeoutMs });
+}
+
+async function apiPost(endpoint, body, timeoutMs = 20000) {
+  return apiRequest(endpoint, { method: 'POST', body, timeoutMs });
 }
 
 /**
@@ -313,18 +323,18 @@ export async function predictCustomCoordinate(lat, lng, slopeAngle = null) {
     body.slope_angle = Number(slopeAngle);
   }
   const data = await apiPost('/predict-coordinate', body, 15000);
-  if (!data) throw new Error('Backend API unreachable. On Vercel, deploy from the repository root using Services (vercel.json).');
+  if (!data) throw new Error('Live telemetry service is temporarily unreachable. Please retry.');
   return data;
 }
 
 export async function simulateScenarioApi(payload) {
-  const data = await apiPost('/simulate', payload, 6000);
+  const data = await apiPost('/simulate', payload, 10000);
   if (data) return data;
   return calculateLocalPhysics(payload);
 }
 
 export async function fetchModelStatus() {
-  const backend = await apiGet('/model-status', 3500);
+  const backend = await apiGet('/model-status', 6000);
   if (backend) return backend;
   return {
     connected: false,
@@ -335,17 +345,17 @@ export async function fetchModelStatus() {
 }
 
 export async function fetchModelCard() {
-  return apiGet('/model-card', 5000);
+  return apiGet('/model-card', 10000);
 }
 
 export async function fetchHistory(villageId = null, limit = 30) {
   const qs = villageId ? `/history/${encodeURIComponent(villageId)}?limit=${limit}` : `/history?limit=${limit}`;
-  const data = await apiGet(qs, 5000);
+  const data = await apiGet(qs, 10000);
   return Array.isArray(data) ? data : [];
 }
 
 export async function fetchDispatchAdvisory(villageId) {
-  return apiGet(`/dispatch/${encodeURIComponent(villageId)}`, 6000);
+  return apiGet(`/dispatch/${encodeURIComponent(villageId)}`, 10000);
 }
 
 export async function fetchLiveFeed(sectorId = null, forceRefresh = false) {
