@@ -128,8 +128,8 @@ export default function App() {
     null;
 
   return (
-    <div className="relative flex min-h-dvh flex-col">
-      {/* Live-animated grainy obsidian ambient-orb WebGL shader (strictly non-interactive) */}
+    <div className="relative isolate flex min-h-dvh flex-col bg-[#030406]">
+      {/* Live-animated grainy obsidian ambient-orb WebGL shader (z-0, strictly non-interactive) */}
       <ShaderBackground mode={activeTab === 'home' ? 'hero' : 'dashboard'} />
 
       <Header
@@ -153,7 +153,7 @@ export default function App() {
       />
 
       <main
-        className={`mx-auto w-full flex-1 overflow-x-clip px-4 sm:px-6 lg:px-8 ${
+        className={`relative z-10 mx-auto w-full flex-1 overflow-x-clip px-4 sm:px-6 lg:px-8 ${
           activeTab === 'home'
             ? 'max-w-[1440px] pb-16 pt-2'
             : 'max-w-[1480px] pb-24 pt-5 lg:pb-10 lg:pt-6'
@@ -306,7 +306,7 @@ export default function App() {
         </div>
       </main>
 
-      <footer className="mx-auto w-full max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8 lg:pb-8">
+      <footer className="relative z-10 mx-auto w-full max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8 lg:pb-8">
         <div className="flex flex-col items-center justify-between gap-2 border-t border-white/[0.08] pt-4 text-xs hv-dim sm:flex-row">
           <div className="flex items-center gap-2 font-display text-sm font-semibold hv-ink">
             <Mountain className="w-4 h-4 text-[#22c55e]" />
