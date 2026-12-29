@@ -1,7 +1,7 @@
 {
-  "name": "terra-watch-backend",
-  "version": "1.0.0",
-  "description": "Express backend orchestrator for Terra Watch Himalayan Risk Dashboard",
+  "name": "himvigil-backend",
+  "version": "2.0.0",
+  "description": "Express API orchestrator for HimVigil Himalayan Avalanche & Snowmelt Forecasting Platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

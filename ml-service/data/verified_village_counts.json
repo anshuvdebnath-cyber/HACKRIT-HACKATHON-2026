@@ -1,0 +1,62 @@
+{
+  "zojila-01": {
+    "within_10km": 0,
+    "within_25km": 0,
+    "within_50km": 0,
+    "within_100km": 2
+  },
+  "gulmarg-02": {
+    "within_10km": 2,
+    "within_25km": 2,
+    "within_50km": 5,
+    "within_100km": 10
+  },
+  "rohtang-03": {
+    "within_10km": 0,
+    "within_25km": 1,
+    "within_50km": 4,
+    "within_100km": 6
+  },
+  "kedarnath-04": {
+    "within_10km": 0,
+    "within_25km": 0,
+    "within_50km": 1,
+    "within_100km": 2
+  },
+  "dhundi-05": {
+    "within_10km": 0,
+    "within_25km": 1,
+    "within_50km": 3,
+    "within_100km": 7
+  },
+  "keylong-06": {
+    "within_10km": 1,
+    "within_25km": 1,
+    "within_50km": 4,
+    "within_100km": 7
+  },
+  "dras-07": {
+    "within_10km": 0,
+    "within_25km": 0,
+    "within_50km": 0,
+    "within_100km": 2
+  },
+  "auli-08": {
+    "within_10km": 0,
+    "within_25km": 0,
+    "within_50km": 2,
+    "within_100km": 2
+  },
+  "badrinath-09": {
+    "within_10km": 1,
+    "within_25km": 1,
+    "within_50km": 2,
+    "within_100km": 2
+  },
+  "kaza-10": {
+    "within_10km": 0,
+    "within_25km": 0,
+    "within_50km": 0,
+    "within_100km": 7
+  }
+}

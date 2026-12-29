@@ -1,134 +1,103 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  useMap,
+  useMapEvents,
+  ZoomControl,
+} from 'react-leaflet';
 import L from 'leaflet';
-import { Mountain, ExternalLink, Crosshair, Trash2, Loader2, Sparkles } from 'lucide-react';
-import { predictCustomCoordinate, getRiskColor } from '../services/riskService';
+import { Mountain, Crosshair, Loader2, Layers, Trash2, ExternalLink } from 'lucide-react';
+import { EAWS_SCALE, getEawsMeta, predictCustomCoordinate } from '../services/riskService';
 
-// Custom SVG Pin Generator for Monitored Villages
-const createVillageIcon = (riskLevel, isSelected, name) => {
-  const color = getRiskColor(riskLevel);
-  const size = isSelected ? 42 : 34;
-  const pulseHtml = (riskLevel === 'High' || isSelected)
-    ? `<span style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 50%; background-color: ${color}; opacity: 0.35; animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;"></span>`
-    : '';
+const BASEMAPS = [
+  {
+    id: 'topo',
+    label: 'Topo',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenTopoMap (CC-BY-SA)',
+    maxZoom: 16,
+  },
+  {
+    id: 'sat',
+    label: 'Satellite',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: '&copy; Esri World Imagery',
+    maxZoom: 17,
+  },
+  {
+    id: 'light',
+    label: 'Light',
+    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    maxZoom: 18,
+  },
+];
 
-  const html = `
-    <div style="position: relative; width: ${size}px; height: ${size + 10}px; display: flex; flex-direction: column; align-items: center; cursor: pointer;">
-      ${pulseHtml}
-      <div style="
-        width: ${size}px;
-        height: ${size}px;
-        border-radius: 50%;
-        background-color: ${color};
-        border: 2.5px solid #ffffff;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.35);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #ffffff;
-        font-weight: 800;
-        font-size: ${isSelected ? 14 : 11}px;
-        transition: transform 0.2s ease;
-        ${isSelected ? 'transform: scale(1.15); box-shadow: 0 0 0 3px rgba(193, 140, 93, 0.6);' : ''}
-      ">
-        ${riskLevel === 'High' ? '!' : riskLevel === 'Moderate' ? '?' : '✓'}
-      </div>
-      <div style="
-        width: 0;
-        height: 0;
-        border-left: 6px solid transparent;
-        border-right: 6px solid transparent;
-        border-top: 8px solid ${color};
-        margin-top: -1px;
-      "></div>
-      <div style="
-        position: absolute;
-        top: ${size + 8}px;
-        background: rgba(26, 24, 22, 0.85);
-        color: #f7f6f2;
-        padding: 2px 6px;
-        border-radius: 4px;
-        font-size: 10px;
-        font-weight: 600;
-        white-space: nowrap;
-        pointer-events: none;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.25);
-      ">
-        ${name}
-      </div>
-    </div>
-  `;
+function createEawsMarkerIcon(eawsLevel, label, isSelected) {
+  const meta = getEawsMeta(eawsLevel);
+  const size = isSelected ? 36 : 30;
+  const ring = isSelected
+    ? 'box-shadow: 0 0 0 3px rgba(193, 140, 93, 0.75), 0 4px 12px rgba(38, 34, 28, 0.35);'
+    : 'box-shadow: 0 3px 10px rgba(38, 34, 28, 0.32);';
+  const pulse =
+    eawsLevel >= 4 || isSelected
+      ? `<span class="marker-pulse" style="position:absolute;inset:0;border-radius:9999px;background:${meta.color};"></span>`
+      : '';
 
   return L.divIcon({
-    className: 'custom-village-pin',
-    html: html,
-    iconSize: [size, size + 10],
-    iconAnchor: [size / 2, size + 8],
-    popupAnchor: [0, -size - 5],
+    className: 'himvigil-eaws-marker',
+    html: `
+      <div style="position:relative;display:flex;flex-direction:column;align-items:center;cursor:pointer;">
+        <div style="position:relative;width:${size}px;height:${size}px;">
+          ${pulse}
+          <div style="
+            position:relative;width:${size}px;height:${size}px;border-radius:9999px;
+            background:${meta.color};color:#fff;border:2.5px solid #fff;
+            display:flex;align-items:center;justify-content:center;
+            font-family:'JetBrains Mono',monospace;font-weight:700;font-size:${isSelected ? 14 : 12}px;
+            ${ring}
+          ">${meta.level}</div>
+        </div>
+        <div style="
+          margin-top:3px;padding:2px 6px;border-radius:4px;
+          background:rgba(38, 34, 28, 0.88);color:#faf8f5;
+          font-family:'Inter',sans-serif;font-size:10px;font-weight:600;
+          white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.28);
+        ">${label}</div>
+      </div>
+    `,
+    iconSize: [size, size + 22],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -size / 2],
   });
-};
+}
 
-// Custom Pin Generator for Clicked Arbitrary Coordinates
-const createCustomPinIcon = (isLoading, riskLevel) => {
-  const color = isLoading ? '#D97706' : getRiskColor(riskLevel || 'Low');
-  const pulseHtml = `<span style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 50%; background-color: ${color}; opacity: 0.45; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></span>`;
-
-  const html = `
-    <div style="position: relative; width: 38px; height: 48px; display: flex; flex-direction: column; align-items: center; cursor: pointer;">
-      ${pulseHtml}
-      <div style="
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        background-color: ${color};
-        border: 2.5px solid #ffffff;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.45);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #ffffff;
-        font-weight: 800;
-        font-size: 14px;
-      ">
-        ${isLoading ? '⏳' : '📍'}
-      </div>
-      <div style="
-        width: 0;
-        height: 0;
-        border-left: 7px solid transparent;
-        border-right: 7px solid transparent;
-        border-top: 9px solid ${color};
-        margin-top: -1px;
-      "></div>
-      <div style="
-        position: absolute;
-        top: 44px;
-        background: rgba(15, 23, 42, 0.9);
-        color: #38bdf8;
-        padding: 2px 6px;
-        border-radius: 4px;
-        font-size: 10px;
-        font-weight: 700;
-        white-space: nowrap;
-        pointer-events: none;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-      ">
-        Custom Point
-      </div>
-    </div>
-  `;
-
+function createCustomPinIcon(isLoading, eawsLevel) {
+  const color = isLoading ? '#c18c5d' : getEawsMeta(eawsLevel).color;
   return L.divIcon({
-    className: 'custom-clicked-pin',
-    html: html,
-    iconSize: [38, 48],
-    iconAnchor: [19, 45],
-    popupAnchor: [0, -42],
+    className: 'himvigil-custom-pin',
+    html: `
+      <div style="position:relative;width:32px;height:32px;">
+        <span class="marker-pulse" style="position:absolute;inset:0;border-radius:9999px;background:${color};"></span>
+        <div style="
+          position:relative;width:32px;height:32px;border-radius:9999px;
+          background:${color};border:2.5px solid #fff;color:#fff;
+          display:flex;align-items:center;justify-content:center;
+          font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;
+          box-shadow:0 0 0 2px #26221c, 0 4px 12px rgba(0,0,0,0.35);
+        ">${isLoading ? '·' : eawsLevel ?? '?'}</div>
+      </div>
+    `,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    popupAnchor: [0, -14],
   });
-};
+}
 
-// Map Click Listener
-function MapClickHandler({ onMapClick }) {
+function MapClickListener({ onMapClick }) {
   useMapEvents({
     click(e) {
       onMapClick(e.latlng.lat, e.latlng.lng);
@@ -137,385 +106,293 @@ function MapClickHandler({ onMapClick }) {
   return null;
 }
 
-// Map Fly-To controller component
-function MapCameraController({ selectedVillage }) {
+function CameraController({ target }) {
   const map = useMap();
+  const prevIdRef = useRef(null);
   useEffect(() => {
-    if (selectedVillage && !selectedVillage.isCustom) {
-      map.flyTo([selectedVillage.lat, selectedVillage.lng], 8, {
-        duration: 1.2,
-        easeLinearity: 0.25
-      });
+    if (target && !target.isCustom && target.id !== prevIdRef.current) {
+      prevIdRef.current = target.id;
+      map.flyTo([target.lat, target.lng], 8, { duration: 1.0 });
     }
-  }, [selectedVillage, map]);
+  }, [target, map]);
   return null;
 }
 
 export default function VillageMap({
-  villages,
+  villages = [],
   selectedVillageId,
+  customLocation,
   onSelect,
   onSelectCustom,
-  customLocation,
   onClearCustom,
-  onEvaluatingCustom
+  onEvaluatingCustom,
 }) {
-  const selectedVillage = customLocation || villages.find(v => v.id === selectedVillageId) || villages[0];
-  const [customPin, setCustomPin] = useState(customLocation ? {
-    lat: customLocation.lat,
-    lng: customLocation.lng,
-    loading: false,
-    data: customLocation
-  } : null);
-  const customMarkerRef = useRef(null);
+  const [basemapId, setBasemapId] = useState('topo');
+  const [pendingPin, setPendingPin] = useState(null);
+  const [pinError, setPinError] = useState(null);
+  const activeBasemap = BASEMAPS.find((b) => b.id === basemapId) || BASEMAPS[0];
+  const selectedVillage = customLocation || villages.find((v) => v.id === selectedVillageId);
 
-  // Sync if cleared externally
-  useEffect(() => {
-    queueMicrotask(() => {
-      setCustomPin(prev => {
-        if (!customLocation) return null;
-        if (!prev || prev.lat !== customLocation.lat || prev.lng !== customLocation.lng) {
-          return {
-            lat: customLocation.lat,
-            lng: customLocation.lng,
-            loading: false,
-            data: customLocation
-          };
-        }
-        return prev;
-      });
-    });
-  }, [customLocation]);
+  const pin = pendingPin?.loading
+    ? pendingPin
+    : customLocation
+      ? { lat: customLocation.lat, lng: customLocation.lng, loading: false, data: customLocation }
+      : pinError && pendingPin
+        ? pendingPin
+        : null;
 
   const handleMapClick = async (lat, lng) => {
-    setCustomPin({
-      lat,
-      lng,
-      loading: true,
-      data: null
-    });
-    onEvaluatingCustom?.({ lat, lng, loading: true });
+    setPinError(null);
+    setPendingPin({ lat, lng, loading: true, data: null });
+    onEvaluatingCustom?.(true);
 
     try {
       const data = await predictCustomCoordinate(lat, lng);
-      setCustomPin({
+      const customSector = {
+        id: `custom-${lat.toFixed(4)}-${lng.toFixed(4)}`,
+        name: `Pin ${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`,
+        fullName: `Custom Sector (${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E)`,
+        region: 'Custom Coordinate',
+        district: 'Horn 3×3 DEM',
         lat,
         lng,
-        loading: false,
-        data
-      });
-
-      if (data) {
-        const customSector = {
-          id: `custom-${lat.toFixed(4)}-${lng.toFixed(4)}`,
-          name: `Sector [${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E]`,
-          fullName: `Custom Terrain Sector [${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E]`,
-          district: `GPS Sector (${lat >= 0 ? lat.toFixed(3) + '°N' : Math.abs(lat).toFixed(3) + '°S'}, ${lng >= 0 ? lng.toFixed(3) + '°E' : Math.abs(lng).toFixed(3) + '°W'})`,
-          region: 'Dynamic Himalayan DEM Sector',
-          lat: parseFloat(lat),
-          lng: parseFloat(lng),
-          elevation: data.elevation ?? data.weather?.modelElevation ?? 0,
-          slopeAngle: data.slopeAngle ?? 0,
-          slopeSource: data.slopeSource || 'open-meteo-elevation',
-          isOcean: !!data.isOcean,
-          isWaterBody: !!data.isWaterBody,
-          demTile: data.demTile || '',
-          demGridSource: data.demGridSource || '',
-          reliefDelta: data.reliefDelta ?? null,
-          aspect: (data.slopeAngle ?? 0) > 30 ? 'North-East Chute' : ((data.elevation ?? 0) <= 0 ? 'Sea Level Marine' : 'Valley Floor'),
-          hiAvalEvents: 0,
-          avalancheRisk: data.avalancheRisk,
-          floodRisk: data.floodRisk,
-          weather: data.weather,
-          topFactors: data.topFactors,
-          explanation: data.explanation,
-          statusSummary: data.explanation || `Evaluated by XGBoost model with live satellite and DEM elevation grid.`,
-          source: data.source || 'live-fastapi-xgboost',
-          isCustom: true
-        };
-        onSelectCustom?.(customSector);
-      }
+        elevation: data.elevation,
+        slopeAngle: data.slopeAngle,
+        aspect: data.aspect,
+        aspectDeg: data.aspectDeg,
+        reliefDelta: data.reliefDelta,
+        curvature: data.curvature,
+        demTile: data.demTile,
+        demGridSource: data.demGridSource,
+        isOcean: data.isOcean,
+        isGlacialBasin: false,
+        avalancheRisk: data.avalancheRisk,
+        floodRisk: data.floodRisk,
+        weather: data.weather,
+        shapBaseValue: data.shapBaseValue,
+        shapDrivers: data.shapDrivers,
+        topFactors: data.topFactors,
+        terrainNote: data.terrainNote,
+        explanation: data.explanation,
+        source: data.source,
+        modelVersion: data.modelVersion,
+        isCustom: true,
+      };
+      setPendingPin(null);
+      onSelectCustom?.(customSector);
     } catch (err) {
-      console.error('[TerraWatch] Error predicting coordinate:', err);
-      setCustomPin(null);
-      onEvaluatingCustom?.(null);
+      setPendingPin({ lat, lng, loading: false, data: null });
+      setPinError(err.message || 'Failed to evaluate coordinate');
+      onEvaluatingCustom?.(false);
     }
   };
-
-  const handleClearPin = () => {
-    setCustomPin(null);
-    onClearCustom?.();
-  };
-
-  useEffect(() => {
-    if (customPin) {
-      customMarkerRef.current?.openPopup();
-    }
-  }, [customPin]);
 
   return (
-    <div className="relative isolate z-0 w-full h-[400px] sm:h-[420px] lg:h-[430px] rounded-2xl overflow-hidden border border-earth-300/80 shadow-lg bg-earth-200">
-      {/* Top Map Toolbar */}
-      <div className="absolute top-3 left-3 z-[400] bg-earth-900/90 backdrop-blur-sm text-earth-100 px-3 py-1.5 rounded-xl border border-earth-700/80 shadow-md flex items-center gap-2.5 text-xs pointer-events-auto">
-        <span className="text-earth-200 font-medium flex items-center gap-1.5">
-          <Mountain className="w-3.5 h-3.5 text-terracotta-400" />
-          <span>{villages.length} Villages</span>
-        </span>
-        <span className="text-earth-600">|</span>
-        <span className="text-earth-300 text-xs inline-flex items-center gap-1.5 font-medium">
-          <Crosshair className="w-3.5 h-3.5 text-terracotta-400" />
-          Click map to evaluate point
-        </span>
-        {customPin && (
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono font-bold text-moss-300 hidden md:inline-flex items-center gap-1 bg-earth-800/90 px-2 py-0.5 rounded border border-earth-700">
-              <Sparkles className="w-3 h-3 text-terracotta-400" />
-              <span>Pin: {customPin.lat.toFixed(2)}°, {customPin.lng.toFixed(2)}°</span>
-            </span>
+    <div className="relative isolate z-0 w-full h-[410px] sm:h-[430px] lg:h-[450px] rounded-2xl overflow-hidden border border-earth-300/80 shadow-lg bg-earth-200">
+      {/* Top Toolbar */}
+      <div className="absolute top-3 left-3 z-[400] flex flex-wrap items-center gap-2 pointer-events-auto">
+        <div className="bg-earth-900/92 backdrop-blur-sm text-earth-100 px-3 py-1.5 rounded-xl border border-earth-700/80 shadow-md flex items-center gap-2 text-xs">
+          <span className="font-medium inline-flex items-center gap-1.5">
+            <Mountain className="w-3.5 h-3.5 text-terracotta-400" />
+            {villages.length} Sectors
+          </span>
+          <span className="text-earth-600">|</span>
+          <span className="text-earth-300 inline-flex items-center gap-1.5">
+            <Crosshair className="w-3.5 h-3.5 text-terracotta-400" />
+            Click map to evaluate point
+          </span>
+        </div>
+
+        <div className="bg-earth-50/95 backdrop-blur-md border border-earth-300 rounded-xl p-0.5 shadow-md flex items-center">
+          <Layers className="w-3.5 h-3.5 text-earth-600 mx-1.5" />
+          {BASEMAPS.map((bm) => (
             <button
-              onClick={handleClearPin}
-              className="text-xs bg-earth-800 hover:bg-earth-700 text-terracotta-300 hover:text-terracotta-200 font-semibold px-2 py-0.5 rounded border border-earth-700 transition cursor-pointer"
+              key={bm.id}
+              onClick={() => setBasemapId(bm.id)}
+              className={`px-2 py-1 text-[11px] font-semibold rounded-lg transition cursor-pointer ${
+                basemapId === bm.id
+                  ? 'bg-terracotta-500 text-white'
+                  : 'text-earth-700 hover:bg-earth-200/70'
+              }`}
             >
-              Reset to Villages
+              {bm.label}
             </button>
-          </div>
-        )}
-      </div>
-
-      {/* Map Legend Overlay */}
-      <div className="absolute bottom-4 left-4 z-[400] bg-earth-900/95 backdrop-blur-md text-earth-100 p-4 rounded-xl border border-earth-700/90 shadow-xl text-xs sm:text-sm space-y-2 max-w-[260px] pointer-events-auto select-none">
-        <div className="font-bold text-earth-100 mb-1">
-          <span className="font-heading">Avalanche Threat Key</span>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <span className="w-3.5 h-3.5 rounded-full bg-clay-500 inline-block shadow"></span>
-          <span className="text-earth-100 font-medium">High Risk (&gt;70)</span>
-          <span className="ml-auto text-clay-300 font-mono text-xs font-bold">
-            {villages.filter(v => v.avalancheRisk?.level === 'High').length}
-          </span>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <span className="w-3.5 h-3.5 rounded-full bg-terracotta-500 inline-block shadow"></span>
-          <span className="text-earth-100 font-medium">Moderate Risk (41-70)</span>
-          <span className="ml-auto text-terracotta-300 font-mono text-xs font-bold">
-            {villages.filter(v => v.avalancheRisk?.level === 'Moderate').length}
-          </span>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <span className="w-3.5 h-3.5 rounded-full bg-moss-500 inline-block shadow"></span>
-          <span className="text-earth-100 font-medium">Low Risk (&le;40)</span>
-          <span className="ml-auto text-moss-300 font-mono text-xs font-bold">
-            {villages.filter(v => v.avalancheRisk?.level === 'Low').length}
-          </span>
+          ))}
         </div>
       </div>
 
-      {/* Leaflet Map Container */}
+      {pinError && (
+        <div className="absolute top-14 left-3 z-[400] bg-clay-900 text-clay-100 px-3 py-1.5 rounded-lg text-xs border border-clay-700 shadow-md flex items-center gap-2">
+          <span>{pinError}</span>
+          <button onClick={() => setPinError(null)} className="font-bold cursor-pointer">×</button>
+        </div>
+      )}
+
+      {/* Bottom Legend (Earth dark glass) */}
+      <div className="absolute bottom-3.5 left-3.5 z-[400] bg-earth-900/95 backdrop-blur-md text-earth-100 px-3.5 py-2.5 rounded-xl border border-earth-700/90 shadow-xl pointer-events-auto select-none">
+        <div className="text-[10px] font-bold uppercase tracking-wider text-earth-400 mb-1.5 font-heading">
+          EAWS Danger Scale
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {EAWS_SCALE.map((t) => {
+            const count = villages.filter((v) => v.avalancheRisk?.eawsLevel === t.level).length;
+            return (
+              <div key={t.level} className="flex items-center gap-1.5 text-[11px]">
+                <span
+                  className="w-4 h-4 rounded-full text-[10px] font-mono font-bold text-white flex items-center justify-center"
+                  style={{ backgroundColor: t.color }}
+                >
+                  {t.level}
+                </span>
+                <span className="hidden sm:inline text-earth-100 font-medium">{t.label}</span>
+                {count > 0 && <span className="text-[10px] font-mono text-earth-400">({count})</span>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <MapContainer
         center={[32.5, 77.0]}
         zoom={7}
         scrollWheelZoom={true}
         zoomControl={false}
-        style={{ height: '100%', width: '100%' }}
+        style={{ width: '100%', height: '100%' }}
       >
         <ZoomControl position="topright" />
-        {/* OpenTopoMap / OpenStreetMap with Terrain details */}
         <TileLayer
-          url="https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png"
-          maxZoom={16}
-          attribution='&copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)'
+          key={activeBasemap.id}
+          url={activeBasemap.url}
+          maxZoom={activeBasemap.maxZoom}
+          attribution={activeBasemap.attribution}
         />
 
-        <MapCameraController selectedVillage={selectedVillage} />
+        <CameraController target={selectedVillage} />
+        <MapClickListener onMapClick={handleMapClick} />
 
-        {/* Map Click Listener */}
-        <MapClickHandler onMapClick={handleMapClick} />
-
-        {/* Dynamic Marker for Clicked Arbitrary Coordinates */}
-        {customPin && (
+        {pin && (
           <Marker
-            ref={customMarkerRef}
-            key={`${customPin.lat}-${customPin.lng}`}
-            position={[customPin.lat, customPin.lng]}
-            icon={createCustomPinIcon(customPin.loading, customPin.data?.avalancheRisk?.level)}
+            position={[pin.lat, pin.lng]}
+            icon={createCustomPinIcon(pin.loading, pin.data?.avalancheRisk?.eawsLevel)}
           >
-            <Popup className="village-leaflet-popup" autoPan={true}>
-              <div className="p-2 min-w-[260px] max-w-[300px]">
-                {customPin.loading ? (
-                  <div className="py-4 px-2 text-center space-y-2">
-                    <Loader2 className="w-6 h-6 animate-spin text-terracotta-600 mx-auto" />
-                    <p className="font-semibold text-sm text-earth-900">
-                      Querying Satellite Weather & ML Engine...
-                    </p>
-                    <p className="text-xs text-earth-600 font-mono">
-                      GPS: {customPin.lat.toFixed(4)}°N, {customPin.lng.toFixed(4)}°E
-                    </p>
+            <Popup>
+              <div className="min-w-[235px] text-xs space-y-2 text-earth-900">
+                {pin.loading ? (
+                  <div className="py-3 flex items-center justify-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-terracotta-600" />
+                    <span>Sampling Horn 3×3 DEM & live weather…</span>
                   </div>
-                ) : customPin.data ? (
-                  <div>
-                    <div className="flex items-start justify-between gap-2 border-b border-earth-200 pb-2 mb-2.5">
+                ) : pin.data ? (
+                  <>
+                    <div className="flex items-start justify-between gap-2 border-b border-earth-200 pb-1.5">
                       <div>
-                        <div className="flex items-center gap-1 text-xs font-bold text-terracotta-600 uppercase tracking-wider">
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Custom Geolocation</span>
+                        <div className="text-[10px] font-bold uppercase text-terracotta-700">
+                          Custom Geolocation
                         </div>
-                        <h4 className="font-heading font-bold text-earth-950 text-base leading-tight mt-0.5">
-                          Analyzed Sector
-                        </h4>
-                        <p className="text-xs font-mono text-earth-600 font-medium">
-                          {customPin.lat.toFixed(4)}°N, {customPin.lng.toFixed(4)}°E
-                        </p>
+                        <div className="font-mono text-[11px] font-semibold">
+                          {pin.lat.toFixed(4)}°N, {pin.lng.toFixed(4)}°E
+                        </div>
                       </div>
                       <span
-                        style={{ backgroundColor: getRiskColor(customPin.data.avalancheRisk?.level) }}
-                        className="text-white text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm"
+                        className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white"
+                        style={{ backgroundColor: getEawsMeta(pin.data.avalancheRisk?.eawsLevel).color }}
                       >
-                        {customPin.data.avalancheRisk?.level || 'Low'}
+                        L{pin.data.avalancheRisk?.eawsLevel} {pin.data.avalancheRisk?.level}
                       </span>
                     </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs text-earth-900 mb-2.5">
-                      <div className="bg-earth-100/90 p-2 rounded-lg">
-                        <span className="text-xs text-earth-600 font-medium block">Est. Elevation</span>
-                        <span className="font-bold text-sm text-earth-950">{customPin.data.elevation ?? customPin.data.weather?.modelElevation ?? 0}m</span>
+                    <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                      <div className="bg-earth-100/90 rounded-lg p-1.5">
+                        <span className="text-earth-600 block font-sans text-[10px]">Elevation</span>
+                        <b>{pin.data.elevation} m</b>
                       </div>
-                      <div className="bg-earth-100/90 p-2 rounded-lg">
-                        <span className="text-xs text-earth-600 font-medium block">Slope Angle (DEM)</span>
-                        <span className="font-bold text-sm text-earth-950">{customPin.data.slopeAngle ?? '--'}°</span>
+                      <div className="bg-earth-100/90 rounded-lg p-1.5">
+                        <span className="text-earth-600 block font-sans text-[10px]">Slope / Aspect</span>
+                        <b>{pin.data.slopeAngle}° {pin.data.aspect}</b>
                       </div>
-                      <div className="bg-earth-100/90 p-2 rounded-lg">
-                        <span className="text-xs text-earth-600 font-medium block">Live Temp / Wind</span>
-                        <span className="font-bold text-sm text-earth-950">{customPin.data.weather?.temperature}°C / {customPin.data.weather?.windSpeed ?? customPin.data.weather?.wind_speed ?? 0} km/h</span>
+                      <div className="bg-earth-100/90 rounded-lg p-1.5">
+                        <span className="text-earth-600 block font-sans text-[10px]">Snowpack</span>
+                        <b>{pin.data.weather?.snow_depth_cm ?? 0} cm</b>
                       </div>
-                      <div className="bg-earth-100/90 p-2 rounded-lg">
-                        <span className="text-xs text-earth-600 font-medium block">Avalanche Score</span>
-                        <span className="font-bold text-sm" style={{ color: getRiskColor(customPin.data.avalancheRisk?.level) }}>
-                          {customPin.data.avalancheRisk?.score ?? '--'}/100
-                        </span>
+                      <div className="bg-earth-100/90 rounded-lg p-1.5">
+                        <span className="text-earth-600 block font-sans text-[10px]">Danger Score</span>
+                        <b>{pin.data.avalancheRisk?.score}/100</b>
                       </div>
                     </div>
-
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-earth-700 bg-earth-50 px-2.5 py-2 rounded-md mb-2.5">
-                      <span>Pressure: {customPin.data.weather?.pressure_hPa ?? '--'} hPa</span>
-                      <span>Dew point: {customPin.data.weather?.dewpoint_C ?? '--'}°C</span>
-                      <span>Humidity: {customPin.data.weather?.humidity ?? '--'}%</span>
-                      <span>Precipitation: {customPin.data.weather?.precip_mm ?? '--'} mm</span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs text-earth-700 bg-earth-100/90 px-2.5 py-1 rounded-md mb-1 font-mono font-medium">
-                      <span>Feed: {customPin.data.weather?.source || 'live-open-meteo'}</span>
-                      <span>Snowpack: {customPin.data.weather?.snowDepth ?? customPin.data.weather?.snow_depth ?? 0}cm</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-earth-600 bg-earth-50 px-2.5 py-1 rounded-md mb-2.5 font-mono">
-                      <span>24h snow {customPin.data.weather?.snowfall24h ?? 0}cm · rain {customPin.data.weather?.rainfall24h ?? 0}mm</span>
-                      <span>Obs {customPin.data.weather?.observationTime ?? '--'}</span>
-                    </div>
-
-                    <div className="text-[11px] text-earth-700 bg-earth-100/90 px-2.5 py-1.5 rounded-md mb-2.5">
-                      <span className="font-semibold">Model driver:</span>{' '}
-                      {customPin.data.topFactors?.[0]?.name || 'Unavailable'}
-                      <span className="font-mono ml-1">({((customPin.data.topFactors?.[0]?.importance || 0) * 100).toFixed(1)}%)</span>
-                      <span className="block mt-0.5 text-earth-600">Source: {customPin.data.source || 'unknown'}</span>
-                    </div>
-
-                    {customPin.data.explanation && (
-                      <p className="text-xs sm:text-[13px] text-earth-800 bg-earth-50 p-2 rounded-lg border border-earth-200/90 mb-2.5 leading-relaxed font-medium">
-                        {customPin.data.explanation}
-                      </p>
-                    )}
-
-                    <div className="bg-moss-50 border border-moss-200 text-moss-800 p-2 rounded-lg text-xs font-bold mb-2 text-center flex items-center justify-center gap-1.5 shadow-xs">
-                      <Sparkles className="w-3.5 h-3.5 text-moss-600 flex-shrink-0" />
-                      <span>Loaded into Telemetry Dashboard Below</span>
-                    </div>
-
                     <button
-                      onClick={handleClearPin}
-                      className="w-full py-1.5 px-3 bg-earth-200 hover:bg-earth-300 text-earth-800 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      onClick={() => {
+                        setPendingPin(null);
+                        setPinError(null);
+                        onClearCustom?.();
+                      }}
+                      className="w-full py-1.5 bg-earth-200 hover:bg-earth-300 text-earth-900 rounded-lg font-semibold flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Clear Point & Reset to Villages</span>
+                      <Trash2 className="w-3 h-3" /> Clear pin & reset
                     </button>
-                  </div>
-                ) : null}
+                  </>
+                ) : (
+                  <div className="text-clay-700">{pinError || 'Evaluation failed.'}</div>
+                )}
               </div>
             </Popup>
           </Marker>
         )}
 
         {villages.map((v) => {
-          const isSelected = v.id === selectedVillageId && !customPin;
-          const level = v.avalancheRisk?.level || 'Low';
-          const icon = createVillageIcon(level, isSelected, v.name.split(' ')[0]);
-
+          const isSelected = !customLocation && v.id === selectedVillageId;
+          const levelNum = v.avalancheRisk?.eawsLevel ?? 1;
+          const meta = getEawsMeta(levelNum);
           return (
             <Marker
               key={v.id}
               position={[v.lat, v.lng]}
-              icon={icon}
+              icon={createEawsMarkerIcon(levelNum, v.name, isSelected)}
               eventHandlers={{
                 click: () => {
-                  setCustomPin(null);
                   onClearCustom?.();
                   onSelect(v.id);
                 },
               }}
             >
-              <Popup className="village-leaflet-popup">
-                <div className="p-2 min-w-[240px] max-w-[270px]">
-                  <div className="flex items-start justify-between gap-2 border-b border-earth-200 pb-2 mb-2.5">
+              <Popup>
+                <div className="min-w-[235px] text-xs space-y-2 text-earth-900">
+                  <div className="flex items-start justify-between gap-2 border-b border-earth-200 pb-1.5">
                     <div>
-                      <h4 className="font-heading font-bold text-earth-950 text-base leading-tight">
-                        {v.name}
-                      </h4>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <p className="text-xs text-earth-600 font-medium">{v.region}</p>
-                        {v.dgReClassification && (
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                            v.dgReClassification.includes('Red')
-                              ? 'bg-red-100 text-red-700 border border-red-200'
-                              : 'bg-amber-100 text-amber-800 border border-amber-200'
-                          }`}>
-                            {v.dgReClassification}
-                          </span>
-                        )}
-                      </div>
+                      <div className="font-heading font-bold text-sm leading-tight">{v.name}</div>
+                      <div className="text-[11px] text-earth-600">{v.region} · {v.district}</div>
                     </div>
                     <span
-                      style={{ backgroundColor: getRiskColor(level) }}
-                      className="text-white text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider"
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white flex-shrink-0"
+                      style={{ backgroundColor: meta.color }}
                     >
-                      {level}
+                      L{meta.level}
                     </span>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs text-earth-900 mb-3">
-                    <div className="bg-earth-100/90 p-2 rounded-lg">
-                      <span className="text-xs text-earth-600 font-medium block">Slope Angle</span>
-                      <span className="font-bold text-sm text-earth-950">{v.slopeAngle}°</span>
+                  <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                    <div className="bg-earth-100/90 rounded-lg p-1.5">
+                      <span className="text-earth-600 block font-sans text-[10px]">Elev / Slope</span>
+                      <b>{v.elevation}m · {v.slopeAngle}°</b>
                     </div>
-                    <div className="bg-earth-100/90 p-2 rounded-lg">
-                      <span className="text-xs text-earth-600 font-medium block">Elevation</span>
-                      <span className="font-bold text-sm text-earth-950">{v.elevation}m</span>
+                    <div className="bg-earth-100/90 rounded-lg p-1.5">
+                      <span className="text-earth-600 block font-sans text-[10px]">Temp / Wind</span>
+                      <b>{v.weather?.temperature ?? '—'}°C · {v.weather?.wind_speed_ms ?? 0} m/s</b>
                     </div>
-                    <div className="bg-earth-100/90 p-2 rounded-lg">
-                      <span className="text-xs text-earth-600 font-medium block">Temp / Wind</span>
-                      <span className="font-bold text-sm text-earth-950">{v.weather?.temperature}°C / {v.weather?.windSpeed ?? v.weather?.wind_speed ?? 0} km/h</span>
+                    <div className="bg-earth-100/90 rounded-lg p-1.5">
+                      <span className="text-earth-600 block font-sans text-[10px]">Snowpack</span>
+                      <b>{v.weather?.snow_depth_cm ?? 0} cm</b>
                     </div>
-                    <div className="bg-earth-100/90 p-2 rounded-lg">
-                      <span className="text-xs text-earth-600 font-medium block">Avalanche Risk</span>
-                      <span className="font-bold text-sm" style={{ color: getRiskColor(level) }}>
-                        {v.avalancheRisk?.score}/100
-                      </span>
+                    <div className="bg-earth-100/90 rounded-lg p-1.5">
+                      <span className="text-earth-600 block font-sans text-[10px]">24h Snow</span>
+                      <b>{v.weather?.snowfall_24h_cm ?? 0} cm</b>
                     </div>
                   </div>
-
                   <button
-                    onClick={() => onSelect(v.id)}
-                    className="w-full py-2 px-3 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors shadow-sm cursor-pointer"
+                    onClick={() => {
+                      onClearCustom?.();
+                      onSelect(v.id);
+                    }}
+                    className="w-full py-1.5 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-lg font-bold flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <span>Inspect Risk Breakdown</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    Inspect Breakdown <ExternalLink className="w-3 h-3" />
                   </button>
                 </div>
               </Popup>

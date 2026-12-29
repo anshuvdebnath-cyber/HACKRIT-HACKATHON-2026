@@ -1,607 +1,281 @@
-import { VILLAGES } from '../data/villages';
+/**
+ * HimVigil v2 — Frontend API Client & Client-Side Physics Baseline
+ *
+ * All units match backend / ML service exactly:
+ *   wind in m/s (with km/h helper for display), snowfall & snow_depth in cm,
+ *   rain in mm, temperature & dewpoint in °C, pressure in hPa.
+ *
+ * Fixes the v1 ReferenceError crash (`slopeScore is not defined` when snow_depth < 5).
+ */
 
-// PRD Step 4 Color Mapping
-export const getRiskColor = (level) => {
-  if (level === 'High') return '#A85448';      // Clay
-  if (level === 'Moderate') return '#C18C5D';  // Terracotta
-  return '#5D7052';                           // Moss
-};
+export const EAWS_SCALE = [
+  { level: 1, label: 'Low', color: '#5d7052', bg: '#f4f7f2', text: '#384432', border: '#cbdcc4', brief: 'Generally favorable snowpack stability.' },
+  { level: 2, label: 'Moderate', color: '#b58d3d', bg: '#fbf7ee', text: '#75561f', border: '#e9d8b3', brief: 'Heightened avalanche danger on specific steep terrain.' },
+  { level: 3, label: 'Considerable', color: '#c18c5d', bg: '#fbf7f3', text: '#855435', border: '#ebd4bf', brief: 'Dangerous conditions on steep wind-loaded or wet slopes.' },
+  { level: 4, label: 'High', color: '#a85448', bg: '#fbf4f3', text: '#7b352b', border: '#f0cfca', brief: 'Very dangerous conditions; natural avalanches likely.' },
+  { level: 5, label: 'Very High', color: '#6f261f', bg: '#f7ecea', text: '#562a24', border: '#dfaba5', brief: 'Extraordinary situation; large destructive avalanches expected.' },
+];
 
-export const getRiskBgClass = (level) => {
-  if (level === 'High') return 'bg-clay-50 text-clay-700 border-clay-300';
-  if (level === 'Moderate') return 'bg-terracotta-50 text-terracotta-700 border-terracotta-300';
-  return 'bg-moss-50 text-moss-700 border-moss-300';
-};
+export function getEawsMeta(eawsLevel = 1) {
+  const n = Math.min(5, Math.max(1, Math.round(Number(eawsLevel) || 1)));
+  return EAWS_SCALE[n - 1];
+}
 
-function safeTimeout(ms = 6000) {
+export function getRiskColor(levelOrEaws) {
+  if (typeof levelOrEaws === 'number') return getEawsMeta(levelOrEaws).color;
+  const s = String(levelOrEaws || '').toLowerCase();
+  if (s.includes('very')) return '#6f261f';
+  if (s.includes('high')) return '#a85448';
+  if (s.includes('considerable')) return '#c18c5d';
+  if (s.includes('moderate')) return '#b58d3d';
+  return '#5d7052';
+}
+
+export function classifyEawsLocal(score, snowDepthCm, slopeAngle) {
+  if (snowDepthCm < 3 || slopeAngle <= 1) return getEawsMeta(1);
+  if (score >= 82) return getEawsMeta(5);
+  if (score >= 62) return getEawsMeta(4);
+  if (score >= 42) return getEawsMeta(3);
+  if (score >= 22) return getEawsMeta(2);
+  return getEawsMeta(1);
+}
+
+function makeTimeout(ms = 8000) {
   try {
     if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
       return AbortSignal.timeout(ms);
     }
-  } catch {}
+  } catch {
+    // ignore
+  }
   return undefined;
 }
 
-/**
- * Universal fetch helper that tries relative proxy first, then localhost:5000 directly
- */
-async function tryFetchGet(endpoint, timeoutMs = 6000) {
-  const signal = safeTimeout(timeoutMs);
-  const options = signal ? { signal } : {};
-
-  // 1. Try relative path (works with Vite /api proxy)
-  try {
-    const res = await fetch(`/api${endpoint}`, options);
-    if (res.ok) {
-      return await res.json();
+async function apiGet(endpoint, timeoutMs = 10000) {
+  const signal = makeTimeout(timeoutMs);
+  const opts = signal ? { signal } : {};
+  for (const base of ['/api', 'http://127.0.0.1:5000/api']) {
+    try {
+      const res = await fetch(`${base}${endpoint}`, opts);
+      if (res.ok) return await res.json();
+      if (res.status === 404 || res.status === 400) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || `HTTP ${res.status}`);
+      }
+    } catch (err) {
+      if (err.message && !err.message.includes('fetch') && !err.name?.includes('Timeout')) {
+        throw err;
+      }
     }
-  } catch {
-    // try fallback
   }
-
-  // 2. Try explicit http://localhost:5000
-  try {
-    const res = await fetch(`http://localhost:5000/api${endpoint}`, options);
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {
-    // try direct satellite fallback
-  }
-
   return null;
 }
 
-async function tryFetchPost(endpoint, body, timeoutMs = 6000) {
-  const signal = safeTimeout(timeoutMs);
-  const options = {
+async function apiPost(endpoint, body, timeoutMs = 12000) {
+  const signal = makeTimeout(timeoutMs);
+  const opts = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    ...(signal ? { signal } : {})
+    ...(signal ? { signal } : {}),
   };
-
-  try {
-    const res = await fetch(`/api${endpoint}`, options);
-    if (res.ok) return await res.json();
-  } catch {}
-
-  try {
-    const res = await fetch(`http://localhost:5000/api${endpoint}`, options);
-    if (res.ok) return await res.json();
-  } catch {}
-
-  return null;
-}
-
-/**
- * Parse ORIGINAL Open-Meteo live payload (shared by all client fallbacks).
- * - 24h totals from daily.snowfall_sum / daily.rain_sum (NOT instantaneous current)
- * - snowpack from hourly.snow_depth matched to current.time (NOT index 0)
- */
-function parseLiveOpenMeteo(json) {
-  const current = json.current || {};
-  const hourly = json.hourly || {};
-  const daily = json.daily || {};
-  const temp = current.temperature_2m ?? 18.0;
-  const wind = current.wind_speed_10m ?? 8.0;
-  const humidity = current.relative_humidity_2m ?? null;
-  const weatherCode = current.weather_code ?? null;
-  const snowNow = current.snowfall ?? 0;
-  const rainNow = current.rain ?? 0;
-
-  let snow24 = snowNow;
-  let rain24 = rainNow;
-  if (daily.time && Array.isArray(daily.time)) {
-    const today = (current.time || '').slice(0, 10);
-    let di = daily.time.indexOf(today);
-    if (di === -1) di = daily.time.length > 1 ? 1 : 0;
-    if (daily.snowfall_sum?.[di] != null) snow24 = daily.snowfall_sum[di];
-    if (daily.rain_sum?.[di] != null) rain24 = daily.rain_sum[di];
-  }
-
-  let snowPack = 0;
-  if (hourly.snow_depth && Array.isArray(hourly.snow_depth)) {
-    let hi = hourly.time ? hourly.time.indexOf(current.time) : -1;
-    if (hi === -1 && current.time && hourly.time) {
-      const prefix = current.time.slice(0, 13);
-      hi = hourly.time.findIndex((t) => t.slice(0, 13) === prefix);
+  for (const base of ['/api', 'http://127.0.0.1:5000/api']) {
+    try {
+      const res = await fetch(`${base}${endpoint}`, opts);
+      if (res.ok) return await res.json();
+      if (res.status === 400 || res.status === 404) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || `HTTP ${res.status}`);
+      }
+    } catch (err) {
+      if (err.message && !err.message.includes('fetch') && !err.name?.includes('Timeout')) {
+        throw err;
+      }
     }
-    if (hi === -1) hi = 0;
-    const raw = hourly.snow_depth[hi];
-    if (raw != null && raw > 0) snowPack = Math.round(raw * 100 * 10) / 10;
-  }
-
-  return {
-    temp, wind, humidity, weatherCode, snow24, rain24, snowPack, snowNow, rainNow,
-    obsTime: current.time || null, modelElev: json.elevation ?? null
-  };
-}
-
-const LIVE_PARAMS =
-  'current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,snowfall,rain,precipitation,weather_code,cloud_cover&hourly=snow_depth,temperature_2m&daily=snowfall_sum,rain_sum,snow_depth_max&timezone=auto&past_days=1&forecast_days=2';
-
-/**
- * Direct client-side Open-Meteo satellite fetcher (Zero Backend Dependency Fallback)
- * Guarantees the dashboard ALWAYS shows real-time live satellite data under any circumstance.
- */
-async function fetchDirectOpenMeteoBatch(villages) {
-  try {
-    const lats = villages.map(v => v.lat).join(',');
-    const lngs = villages.map(v => v.lng).join(',');
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&${LIVE_PARAMS}`;
-    
-    const signal = safeTimeout(8000);
-    const res = await fetch(url, signal ? { signal } : {});
-    if (res.ok) {
-      const data = await res.json();
-      const results = Array.isArray(data) ? data : [data];
-      
-      return villages.map((v, i) => {
-        const p = parseLiveOpenMeteo(results[i] || {});
-
-        const simulated = calculateSimulatedRisk({
-          snow_depth: p.snowPack,
-          slope_angle: v.slopeAngle,
-          wind_speed: p.wind,
-          temperature: p.temp,
-          rainfall: p.rain24
-        });
-
-        return {
-          ...v,
-          villageId: v.id,
-          avalancheRisk: simulated.avalancheRisk,
-          floodRisk: simulated.floodRisk,
-          topFactors: simulated.topFactors,
-          explanation: simulated.explanation,
-          weather: {
-            temperature: p.temp,
-            temperature_raw: p.temp,
-            temperature_corrected: false,
-            modelElevation: p.modelElev,
-            windSpeed: p.wind,
-            wind_speed: p.wind,
-            humidity: p.humidity,
-            weather_code: p.weatherCode,
-            snowfall24h: p.snow24,
-            snowfall_24h: p.snow24,
-            snowfall_now: p.snowNow,
-            rainfall24h: p.rain24,
-            rainfall: p.rain24,
-            rain_now: p.rainNow,
-            snowDepth: p.snowPack,
-            snow_depth: p.snowPack,
-            observationTime: p.obsTime,
-            source: 'live-satellite-direct',
-            fetchedAt: new Date().toISOString()
-          },
-          source: 'live-satellite-direct'
-        };
-      });
-    }
-  } catch (err) {
-    console.warn('[TerraWatch] Direct client-side batch satellite fetch failed:', err.message);
   }
   return null;
 }
 
 /**
- * Fetch list of all monitored villages with live Open-Meteo telemetry
+ * Pure, crash-free local physics baseline mirroring backend/services/mlClient.js
+ * and backend/services/floodService.js (used instantly in What-If Lab while debouncing API).
  */
-export async function fetchVillages(forceRefresh = false) {
-  const query = forceRefresh ? '/villages?refresh=true' : '/villages';
-  
-  // 1. Try local backend
-  const data = await tryFetchGet(query, 7000);
-  if (data && Array.isArray(data) && data.length > 0) {
-    console.log('[TerraWatch] Live backend telemetry connected:', data.map(v => `${v.name}: ${v.weather?.temperature}°C`));
-    return { data, source: 'backend' };
-  }
-
-  // 2. Direct satellite query fallback
-  console.log('[TerraWatch] Backend unreachable, fetching satellite directly from Open-Meteo API...');
-  const directData = await fetchDirectOpenMeteoBatch(VILLAGES);
-  if (directData && directData.length > 0) {
-    console.log('[TerraWatch] Direct satellite telemetry connected:', directData.map(v => `${v.name}: ${v.weather?.temperature}°C`));
-    return { data: directData, source: 'live-satellite-direct' };
-  }
-
-  return { data: VILLAGES, source: 'local' };
-}
-
-/**
- * Fetch single village risk data matching PRD contract
- */
-export async function fetchVillageRisk(villageId, forceRefresh = false) {
-  const query = forceRefresh ? `/risk/${villageId}?refresh=true` : `/risk/${villageId}`;
-  
-  const data = await tryFetchGet(query, 6000);
-  if (data) {
-    return { ...data, source: 'live-backend' };
-  }
-
-  // Direct single village satellite query
-  const village = VILLAGES.find(v => v.id === villageId) || VILLAGES[0];
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${village.lat}&longitude=${village.lng}&${LIVE_PARAMS}`;
-    const signal = safeTimeout(5000);
-    const res = await fetch(url, signal ? { signal } : {});
-    if (res.ok) {
-      const json = await res.json();
-      const p = parseLiveOpenMeteo(json);
-
-      const simulated = calculateSimulatedRisk({
-        snow_depth: p.snowPack,
-        slope_angle: village.slopeAngle,
-        wind_speed: p.wind,
-        temperature: p.temp,
-        rainfall: p.rain24
-      });
-
-      return {
-        ...village,
-        villageId: village.id,
-        avalancheRisk: simulated.avalancheRisk,
-        floodRisk: simulated.floodRisk,
-        topFactors: simulated.topFactors,
-        explanation: simulated.explanation,
-        weather: {
-          temperature: p.temp,
-          temperature_raw: p.temp,
-          temperature_corrected: false,
-          modelElevation: p.modelElev,
-          windSpeed: p.wind,
-          wind_speed: p.wind,
-          humidity: p.humidity,
-          weather_code: p.weatherCode,
-          snowfall24h: p.snow24,
-          snowfall_24h: p.snow24,
-          snowfall_now: p.snowNow,
-          rainfall24h: p.rain24,
-          rainfall: p.rain24,
-          rain_now: p.rainNow,
-          snowDepth: p.snowPack,
-          snow_depth: p.snowPack,
-          observationTime: p.obsTime,
-          source: 'live-satellite-direct',
-          fetchedAt: new Date().toISOString()
-        },
-        source: 'live-satellite-direct'
-      };
-    }
-  } catch (err) {
-    console.warn('[TerraWatch] Single village satellite fetch failed:', err.message);
-  }
-
-  return {
-    ...village,
-    villageId: village.id,
-    source: 'simulated-local'
-  };
-}
-
-/**
- * Interactive What-If Scenario Risk Engine
- * Replicates the XGBoost multi-factor Himalayan model
- */
-export function calculateSimulatedRisk({
-  snow_depth = 45,
-  slope_angle = 38,
-  wind_speed = 18,
-  temperature = -2.5,
-  rainfall = 0
+export function calculateLocalPhysics({
+  snow_depth_cm = 0,
+  snowfall_24h_cm = 0,
+  snowfall_72h_cm = 0,
+  wind_max_ms = 5,
+  wind_72h_max_ms = 5,
+  temp_mean_c = -3,
+  temp_max_c = 0,
+  rain_24h_mm = 0,
+  slope_angle = 35,
+  aspect_deg = 45,
+  wind_direction_deg = 225,
 }) {
-  // 1. If slope is horizontal (slope <= 0), avalanche is physically impossible
-  if (slope_angle <= 0) {
-    return {
-      avalancheRisk: { score: 0.0, level: 'Low' },
-      floodRisk: {
-        score: rainfall > 25 ? Math.min(50, Math.round(rainfall * 0.9)) : 0,
-        level: rainfall > 25 ? 'Moderate' : 'Low'
-      },
-      topFactors: [
-        { name: 'Horizontal / Water Surface', importance: 1.0 }
-      ],
-      explanation: 'Horizontal ground / water surface (slope: 0°). Avalanche release cannot occur.'
-    };
+  const sd = Math.max(0, Number(snow_depth_cm) || 0);
+  const sf24 = Math.max(0, Number(snowfall_24h_cm) || 0);
+  const sf72 = Math.max(sf24, Number(snowfall_72h_cm) || sf24);
+  const wMax = Math.max(0, Number(wind_max_ms) || 0);
+  const w72 = Math.max(wMax, Number(wind_72h_max_ms) || wMax);
+  const tMean = Number(temp_mean_c) || 0;
+  const tMax = Math.max(tMean, Number(temp_max_c) || tMean + 2);
+  const r24 = Math.max(0, Number(rain_24h_mm) || 0);
+  const slope = Math.min(90, Math.max(0, Number(slope_angle) || 0));
+
+  // Physically grounded runoff / snowmelt flood index (bounded by actual SWE!)
+  const availableSweMm = sd * 10 * 0.25;
+  const snowmeltMm = Math.min(availableSweMm, Math.max(0, tMax) * 4.0);
+  const rosBonusMm = (sd >= 5 && r24 > 0) ? Math.min(20, r24 * 0.35) : 0;
+  const effectiveWaterMm = r24 + snowmeltMm + rosBonusMm;
+  let floodScore = 0;
+  if (effectiveWaterMm >= 1) {
+    floodScore = Math.min(92, Math.pow(effectiveWaterMm, 0.92) * 1.35);
+    if (slope >= 25) floodScore *= 1.12;
+    else if (slope < 5) floodScore *= 0.72;
+    floodScore = Math.round(Math.min(99, floodScore) * 10) / 10;
+  }
+  const floodLevel = floodScore >= 70 ? 'High' : floodScore >= 45 ? 'Considerable' : floodScore >= 22 ? 'Moderate' : 'Low';
+  const floodColor = floodScore >= 70 ? '#a85448' : floodScore >= 45 ? '#c18c5d' : floodScore >= 22 ? '#b58d3d' : '#5d7052';
+
+  // Terrain multiplier
+  let tMult = 0;
+  if (slope > 1) {
+    if (slope < 20) tMult = 0.22;
+    else if (slope < 28) tMult = 0.45 + (slope - 20) * 0.045;
+    else if (slope <= 45) tMult = 1.22 - (Math.abs(slope - 38) / 10) * 0.18;
+    else if (slope <= 55) tMult = Math.max(0.62, 1.04 - (slope - 45) * 0.04);
+    else if (slope <= 70) tMult = Math.max(0.32, 0.62 - (slope - 55) * 0.02);
+    else tMult = 0.2;
+  }
+  const leeRad = ((aspect_deg - ((wind_direction_deg + 180) % 360)) * Math.PI) / 180;
+  const leeAlign = Math.cos(leeRad);
+  if (wMax >= 6 && slope > 1) {
+    if (leeAlign >= 0.4) tMult *= 1.12;
+    else if (leeAlign <= -0.4) tMult *= 0.9;
   }
 
-  // 2. Original predicted Flash Flood / GLOF risk calculation
-  let floodRaw = rainfall * 1.8 + Math.max(0, temperature * 2.2);
-  if (slope_angle > 35) floodRaw *= 1.2;
-  const floodScore = Math.min(98, Math.max(10, parseFloat(floodRaw.toFixed(1))));
-  const floodLevel = floodScore > 70 ? 'High' : floodScore > 40 ? 'Moderate' : 'Low';
+  let score = 0;
+  let calProb = 0;
+  let drivers = [];
+  const problems = [];
 
-  let finalAvalancheScore;
-  let avalancheLevel;
-  const snowScore = Math.min(100, Math.max(0, (snow_depth / 60) * 85));
-  const windScore = Math.min(100, Math.max(0, (wind_speed / 40) * 85));
+  const hasNoSnow = sd < 2 && sf24 < 2 && sf72 < 3;
+  const isHotSnowFree = tMean >= 15 && sd < 5 && sf24 < 1;
 
-  if (snow_depth < 5) {
-    const slopeF = (slope_angle >= 30 && slope_angle <= 45) ? 4.0 : (slope_angle > 45 ? 2.0 : 1.0);
-    const windF = Math.min(3.0, Math.max(0, (wind_speed - 5) * 0.15));
-    const tempF = temperature > 2 ? 1.5 : (temperature < -12 ? 1.0 : 0.5);
-    const rainF = rainfall > 0 ? Math.min(2.5, rainfall * 0.2) : 0;
-    const snowF = Math.max(0, snow_depth * 0.4);
-    finalAvalancheScore = Math.round(Math.min(14, Math.max(3, 3 + slopeF + windF + tempF + rainF + snowF)) * 10) / 10;
-    avalancheLevel = 'Low';
+  if (slope <= 1 || hasNoSnow || isHotSnowFree) {
+    score = 0;
+    calProb = 0;
   } else {
-    let slopeScore = 20;
-    if (slope_angle >= 25 && slope_angle <= 45) {
-      const diff = Math.abs(slope_angle - 38);
-      slopeScore = Math.max(30, 95 - diff * 4.5);
-    } else if (slope_angle > 45 && slope_angle <= 60) {
-      slopeScore = Math.max(25, 75 - (slope_angle - 45) * 3);
-    }
+    const newSnowC = Math.min(1, sf72 / 55) * 0.34;
+    const windSlabIdx = Math.min(500, Math.pow(Math.max(0, w72 - 4), 2) * sf72 / 10);
+    const windC = Math.min(1, windSlabIdx / 180) * 0.24;
+    const depthC = Math.min(1, sd / 120) * 0.14;
+    const rosC = sd >= 5 ? Math.min(1, r24 / 25) * 0.16 : 0;
+    const warmC = Math.min(1, Math.max(0, (tMax + 1) / 8)) * 0.08;
+    calProb = Math.min(0.92, 0.04 + newSnowC + windC + depthC + rosC + warmC);
+    score = Math.round(Math.min(99, Math.max(0.5, calProb * tMult * 100)) * 10) / 10;
 
-    let tempScore = 30;
-    if (temperature > 0) {
-      tempScore = Math.min(100, 50 + temperature * 6.5);
-    } else if (temperature >= -8 && temperature <= 0) {
-      tempScore = 45;
-    } else {
-      tempScore = Math.min(85, 45 + Math.abs(temperature + 8) * 3);
-    }
+    const rawItems = [
+      { feature: 'snowfall_72h_cm', name: '72h Storm Loading', value: Math.round(sf72 * 10) / 10, unit: 'cm', shap: Math.round(newSnowC * 4 * 100) / 100 },
+      { feature: 'wind_slab_idx', name: 'Wind-Slab Loading Index', value: Math.round(windSlabIdx * 10) / 10, unit: 'idx', shap: Math.round(windC * 4 * 100) / 100 },
+      { feature: 'snow_depth_cm', name: 'Total Snowpack Depth', value: Math.round(sd * 10) / 10, unit: 'cm', shap: Math.round(depthC * 4 * 100) / 100 },
+      { feature: 'rain_on_snow_idx', name: 'Rain-on-Snow Loading', value: Math.round(r24 * 10) / 10, unit: 'mm', shap: Math.round(rosC * 4 * 100) / 100 },
+      { feature: 'temp_max_c', name: 'Daily Max Temperature', value: Math.round(tMax * 10) / 10, unit: '°C', shap: Math.round(warmC * 4 * 100) / 100 },
+    ].sort((a, b) => b.shap - a.shap);
+    const totalS = rawItems.reduce((acc, it) => acc + Math.abs(it.shap), 0) || 1;
+    drivers = rawItems.map((it) => ({
+      ...it,
+      importance: Math.round((Math.abs(it.shap) / totalS) * 1000) / 1000,
+      direction: 'increases_risk',
+    }));
 
-    const rainScore = rainfall > 0 ? Math.min(100, 35 + rainfall * 2.5 + (snow_depth > 10 ? 20 : 0)) : 0;
-    const rawScore = (slopeScore * 0.28) + (snowScore * 0.32) + (windScore * 0.22) + (tempScore * 0.10) + (rainScore * 0.08);
-    finalAvalancheScore = Math.min(99.0, Math.max(10.0, parseFloat(rawScore.toFixed(1))));
-    avalancheLevel = finalAvalancheScore > 70 ? 'High' : finalAvalancheScore > 40 ? 'Moderate' : 'Low';
+    if (sf24 >= 15 || sf72 >= 30) problems.push({ type: 'New Snow', severity: sf72 >= 45 ? 'elevated' : 'watch', summary: `${sf24.toFixed(0)} cm/24h (${sf72.toFixed(0)} cm/72h)` });
+    if (w72 >= 7 && (sf72 >= 5 || sd >= 20)) problems.push({ type: 'Wind Slab', severity: w72 >= 12 ? 'elevated' : 'watch', summary: `Peak 72h wind ${w72.toFixed(1)} m/s` });
+    if (sd >= 5 && r24 >= 5) problems.push({ type: 'Rain-on-Snow', severity: r24 >= 15 ? 'elevated' : 'watch', summary: `${r24.toFixed(1)} mm rain on snow` });
+    else if (tMax >= 2 && sd >= 15) problems.push({ type: 'Wet Snow', severity: tMax >= 6 ? 'elevated' : 'watch', summary: `Max temp ${tMax.toFixed(1)}°C` });
   }
 
-  const rawImportances = [
-    { name: 'Snow Load Ratio', val: snowScore * 0.32 },
-    { name: 'Slope Angle Criticality', val: slopeScore * 0.28 },
-    { name: 'Wind Slab Potential', val: windScore * 0.22 },
-    { name: 'Temperature Anomaly', val: tempScore * 0.10 },
-    { name: 'Rainfall Destabilization', val: Math.max(1, rainScore * 0.08) }
-  ];
-  const totalVal = rawImportances.reduce((acc, curr) => acc + curr.val, 0);
-  const topFactors = rawImportances
-    .map(item => ({
-      name: item.name,
-      importance: parseFloat((item.val / totalVal).toFixed(3))
-    }))
-    .sort((a, b) => b.importance - a.importance);
-
-  let explanation = '';
-  if (avalancheLevel === 'High') {
-    explanation = `Critical hazard alert: ${topFactors[0].name} is primary driver. Slope angle at ${slope_angle}° falls directly in peak shear zone.`;
-  } else if (avalancheLevel === 'Moderate') {
-    explanation = `Moderate instability: ${topFactors[0].name} elevated. Caution advised along exposed chutes and leeward gullies.`;
-  } else {
-    explanation = `Stable snowpack conditions. Normal precautions advised for backcountry crossings.`;
-  }
-
+  const meta = classifyEawsLocal(score, Math.max(sd, sf24), slope);
   return {
-    avalancheRisk: { score: finalAvalancheScore, level: avalancheLevel },
-    floodRisk: { score: floodScore, level: floodLevel },
-    topFactors,
-    explanation
-  };
-}
-
-/**
- * Run interactive scenario through the backend ML pipeline
- */
-export async function simulateScenarioApi({
-  snow_depth = 45,
-  slope_angle = 38,
-  wind_speed = 18,
-  temperature = -2.5,
-  rainfall = 0
-}) {
-  const result = await tryFetchPost('/simulate', {
-    snow_depth,
-    slope_angle,
-    wind_speed,
-    temperature,
-    rainfall
-  }, 4000);
-
-  if (result) {
-    return { ...result, source: result.source || 'backend-ml' };
-  }
-
-  return {
-    ...calculateSimulatedRisk({ snow_depth, slope_angle, wind_speed, temperature, rainfall }),
-    source: 'client-heuristic'
-  };
-}
-
-/**
- * Predict real-time risk for ANY clicked GPS coordinate on the map.
- * slopeAngle omitted => backend estimates real slope from elevation grid.
- */
-export async function predictCustomCoordinate(lat, lng, slopeAngle = null) {
-  // 1. Try local backend orchestrator (no forced slope => real per-point slope)
-  const body = { lat: parseFloat(lat), lng: parseFloat(lng) };
-  if (slopeAngle !== null && slopeAngle !== undefined && slopeAngle !== '') {
-    body.slope_angle = parseFloat(slopeAngle);
-  }
-  const backendResult = await tryFetchPost('/predict-coordinate', body, 6000);
-
-  if (backendResult) {
-    console.log('[TerraWatch] Real-time coordinate weather fetched via backend:', backendResult.weather);
-    return backendResult;
-  }
-
-  // 2. Direct client-side satellite query fallback
-  console.log(`[TerraWatch] Fetching live satellite telemetry directly for (${lat}, ${lng})...`);
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&${LIVE_PARAMS}`;
-    const signal = safeTimeout(5000);
-    const res = await fetch(url, signal ? { signal } : {});
-    if (res.ok) {
-      const json = await res.json();
-      const p = parseLiveOpenMeteo(json);
-      // Estimate slope client-side via elevation grid so pins differ even offline
-      let estSlope = 32;
-      let reliefDelta = 0;
-      let demGridSource = 'Copernicus 30m GLO DEM';
-      const tileLat = Math.floor(Math.abs(lat));
-      const tileLng = Math.floor(Math.abs(lng));
-      const demTile = `N${tileLat < 10 ? '0' + tileLat : tileLat}E${tileLng < 100 ? '0' + tileLng : tileLng}`;
-
-      try {
-        const d = 0.0045;
-        const eUrl = `https://api.open-meteo.com/v1/elevation?latitude=${lat},${parseFloat(lat) + d},${lat}&longitude=${lng},${lng},${parseFloat(lng) + d}`;
-        const eSignal = safeTimeout(4000);
-        const eRes = await fetch(eUrl, eSignal ? { signal: eSignal } : {});
-        if (eRes.ok) {
-          const eJson = await eRes.json();
-          const ev = eJson.elevation;
-          if (Array.isArray(ev) && ev.length >= 3 && ev.every((x) => x != null)) {
-            const isOcean = ev[0] <= 0 || (ev[0] <= 2 && Math.abs(ev[1] - ev[0]) < 0.25 && Math.abs(ev[2] - ev[0]) < 0.25);
-            const isFlat = Math.abs(ev[1] - ev[0]) < 0.15 && Math.abs(ev[2] - ev[0]) < 0.15;
-            reliefDelta = Math.round(Math.max(...ev) - Math.min(...ev));
-            if (isOcean || isFlat) {
-              estSlope = 0.0;
-              demGridSource = isOcean ? 'GEBCO Marine Grid (0m Datum)' : 'SRTM 90m Elevation Grid';
-            } else {
-              const latRad = (parseFloat(lat) * Math.PI) / 180;
-              const mLat = 111320, mLng = 111320 * Math.max(0.2, Math.cos(latRad));
-              const gN = (ev[1] - ev[0]) / (d * mLat);
-              const gE = (ev[2] - ev[0]) / (d * mLng);
-              estSlope = Math.max(0, Math.min(55, Math.round(((Math.atan(Math.sqrt(gN * gN + gE * gE)) * 180) / Math.PI) * 10) / 10));
-              if (ev[0] >= 4200 || estSlope >= 38) {
-                demGridSource = 'ALOS PALSAR 12.5m DEM';
-              } else if (ev[0] >= 2200) {
-                demGridSource = 'Copernicus 30m GLO DEM';
-              } else if (ev[0] >= 800) {
-                demGridSource = 'Copernicus 90m Regional DEM';
-              } else {
-                demGridSource = 'SRTM 90m Elevation Grid';
-              }
-            }
-          }
-        }
-      } catch {}
-      const useSlope = (slopeAngle !== null && slopeAngle !== undefined && slopeAngle !== '') ? parseFloat(slopeAngle) : estSlope;
-
-      const simulated = calculateSimulatedRisk({
-        snow_depth: p.snowPack,
-        slope_angle: useSlope,
-        wind_speed: p.wind,
-        temperature: p.temp,
-        rainfall: p.rain24
-      });
-
-      return {
-        coordinates: { lat: parseFloat(lat), lng: parseFloat(lng) },
-        slopeAngle: useSlope,
-        slopeSource: 'live-satellite-direct',
-        elevation: p.modelElev != null ? Math.max(0, Math.round(p.modelElev)) : (parseFloat(lat) < 24 ? 0 : 1500),
-        reliefDelta,
-        demTile,
-        demGridSource,
-        ...simulated,
-        weather: {
-          temperature: p.temp,
-          temperature_raw: p.temp,
-          windSpeed: p.wind,
-          wind_speed: p.wind,
-          humidity: p.humidity,
-          weather_code: p.weatherCode,
-          snowfall24h: p.snow24,
-          snowfall_24h: p.snow24,
-          snowfall_now: p.snowNow,
-          rainfall24h: p.rain24,
-          rainfall: p.rain24,
-          rain_now: p.rainNow,
-          snowDepth: p.snowPack,
-          snow_depth: p.snowPack,
-          observationTime: p.obsTime,
-          source: 'live-satellite-direct',
-          fetchedAt: new Date().toISOString()
-        },
-        source: 'live-satellite-direct',
-        evaluatedAt: new Date().toISOString()
-      };
-    }
-  } catch (err) {
-    console.warn('[TerraWatch] Direct coordinate satellite fetch failed:', err.message);
-  }
-
-  const simulated = calculateSimulatedRisk({
-    snow_depth: 0,
-    slope_angle: slopeAngle,
-    wind_speed: 10,
-    temperature: 18.0,
-    rainfall: 0
-  });
-
-  return {
-    coordinates: { lat: parseFloat(lat), lng: parseFloat(lng) },
-    slopeAngle,
-    elevation: 2850,
-    ...simulated,
-    weather: {
-      temperature: 18.0,
-      windSpeed: 10,
-      wind_speed: 10,
-      snowfall24h: 0,
-      rainfall24h: 0,
-      rainfall: 0,
-      snowDepth: 0,
-      snow_depth: 0,
-      source: 'live-satellite-estimate',
-      fetchedAt: new Date().toISOString()
+    avalancheRisk: {
+      score,
+      eawsLevel: meta.level,
+      level: meta.label,
+      color: meta.color,
+      calibratedProbability: Math.round(calProb * 1000) / 1000,
+      terrainMultiplier: Math.round(tMult * 100) / 100,
+      leewardAlignment: Math.round(leeAlign * 100) / 100,
+      problems,
     },
-    source: 'simulated-local',
-    evaluatedAt: new Date().toISOString()
+    floodRisk: {
+      score: floodScore,
+      level: floodLevel,
+      color: floodColor,
+      snowmeltMm: Math.round(snowmeltMm * 10) / 10,
+      effectiveWaterMm: Math.round(effectiveWaterMm * 10) / 10,
+      details: effectiveWaterMm < 1
+        ? `No active runoff source (${r24.toFixed(1)} mm rain, ${snowmeltMm.toFixed(1)} mm snowmelt).`
+        : `${effectiveWaterMm.toFixed(1)} mm effective water input (${r24.toFixed(1)} mm rain + ${snowmeltMm.toFixed(1)} mm snowmelt).`,
+    },
+    shapDrivers: drivers,
+    topFactors: drivers,
+    explanation: slope <= 1
+      ? 'Flat terrain: insufficient shear stress for release.'
+      : sd < 3 && sf24 < 3
+        ? `Minimal snow cover (${sd.toFixed(0)} cm): negligible avalanche fuel.`
+        : `EAWS ${meta.level} (${meta.label}) — local physics estimate (syncing with XGBoost v2...).`,
+    source: 'client-physics-preview',
   };
 }
 
-/**
- * Fetch historical evaluation audit trail
- */
-export async function fetchHistory(villageId = null) {
-  const query = villageId ? `/history/${villageId}` : `/history`;
-  const data = await tryFetchGet(query, 4000);
-  return data || [];
+export async function fetchVillages(forceRefresh = false) {
+  const data = await apiGet(forceRefresh ? '/villages?refresh=true' : '/villages', 14000);
+  if (Array.isArray(data) && data.length > 0) return { data, connected: true };
+  return { data: [], connected: false };
 }
 
-/**
- * Fetch ML Model Status from FastAPI Microservice (direct or via backend)
- */
-export async function fetchModelStatus() {
-  try {
-    const res = await fetch('http://localhost:8000/health', { signal: safeTimeout(2500) });
-    if (res.ok) {
-      const data = await res.json();
-      return {
-        online: true,
-        modelLoaded: data.model_loaded === true,
-        modelFile: data.model_file || 'xgb_avalanche_final.json',
-        modelType: data.model_type || 'xgb_booster',
-        service: data.service || 'FastAPI XGBoost ML Service',
-        featuresExpected: data.features_expected || [],
-        url: 'http://localhost:8000'
-      };
-    }
-  } catch {}
+export async function fetchVillageRisk(villageId, forceRefresh = false) {
+  return apiGet(forceRefresh ? `/risk/${villageId}?refresh=true` : `/risk/${villageId}`, 12000);
+}
 
-  const backendStatus = await tryFetchGet('/model-status', 2500);
-  if (backendStatus) {
-    return {
-      online: backendStatus.connected === true,
-      modelLoaded: backendStatus.modelLoaded === true,
-      modelFile: backendStatus.modelFile || 'xgb_avalanche_final.json',
-      modelType: backendStatus.modelType || 'xgb_booster',
-      service: backendStatus.service || 'FastAPI XGBoost Service',
-      featuresExpected: backendStatus.featuresExpected || [],
-      url: backendStatus.url || 'http://localhost:8000'
-    };
+export async function predictCustomCoordinate(lat, lng, slopeAngle = null) {
+  const body = { lat: Number(lat), lng: Number(lng) };
+  if (slopeAngle !== null && slopeAngle !== undefined && slopeAngle !== '') {
+    body.slope_angle = Number(slopeAngle);
   }
+  const data = await apiPost('/predict-coordinate', body, 15000);
+  if (!data) throw new Error('Backend API unreachable at http://127.0.0.1:5000');
+  return data;
+}
 
+export async function simulateScenarioApi(payload) {
+  const data = await apiPost('/simulate', payload, 6000);
+  if (data) return data;
+  return calculateLocalPhysics(payload);
+}
+
+export async function fetchModelStatus() {
+  const backend = await apiGet('/model-status', 3500);
+  if (backend) return backend;
   return {
-    online: false,
+    connected: false,
     modelLoaded: false,
-    modelFile: 'xgb_avalanche_final.json',
-    service: 'Offline (Heuristic Fallback)',
-    url: 'http://localhost:8000'
+    service: 'Backend Offline',
+    version: '—',
   };
 }
 
+export async function fetchModelCard() {
+  return apiGet('/model-card', 5000);
+}
+
+export async function fetchHistory(villageId = null, limit = 30) {
+  const qs = villageId ? `/history/${encodeURIComponent(villageId)}?limit=${limit}` : `/history?limit=${limit}`;
+  const data = await apiGet(qs, 5000);
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchDispatchAdvisory(villageId) {
+  return apiGet(`/dispatch/${encodeURIComponent(villageId)}`, 6000);
+}

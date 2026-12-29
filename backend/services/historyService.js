@@ -1,26 +1,66 @@
 /**
- * Terra Watch - Prediction History & Audit Logger
- * Stores timestamped evaluations so authorities can review trend trajectories.
+ * HimVigil v2 — Persistent File-Backed Prediction Audit Logger
+ * Stores timestamped evaluations in backend/data/history.json (gitignored)
+ * so recent hazard trends survive server restarts.
  */
 
-const MAX_HISTORY_ENTRIES = 200;
-const historyStore = [];
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+// Vercel serverless filesystems are read-only outside /tmp
+const HISTORY_FILE = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'himvigil-history.json')
+  : path.join(__dirname, '..', 'data', 'history.json');
+const MAX_HISTORY_ENTRIES = 500;
+
+let historyStore = [];
+let flushTimer = null;
+
+function loadHistory() {
+  try {
+    if (fs.existsSync(HISTORY_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf-8'));
+      if (Array.isArray(parsed)) historyStore = parsed.slice(0, MAX_HISTORY_ENTRIES);
+    }
+  } catch (err) {
+    console.warn('[History] Could not load history.json:', err.message);
+    historyStore = [];
+  }
+}
+
+function scheduleFlush() {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    try {
+      fs.writeFileSync(HISTORY_FILE, JSON.stringify(historyStore, null, 2), 'utf-8');
+    } catch (err) {
+      console.warn('[History] Could not persist history.json:', err.message);
+    }
+  }, 1500);
+  if (flushTimer.unref) flushTimer.unref();
+}
+
+loadHistory();
 
 function recordEvaluation({ villageId, villageName, coordinates, weather, avalancheRisk, floodRisk, source }) {
   const entry = {
-    id: `eval-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    id: `eval-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     timestamp: new Date().toISOString(),
     villageId: villageId || 'custom-coord',
-    villageName: villageName || `Coordinate (${coordinates?.lat?.toFixed(3)}, ${coordinates?.lng?.toFixed(3)})`,
+    villageName: villageName || `(${coordinates?.lat?.toFixed(3)}, ${coordinates?.lng?.toFixed(3)})`,
     coordinates: coordinates || null,
     weather: {
-      temperature: weather?.temperature ?? 0,
-      windSpeed: weather?.windSpeed ?? 0,
-      snowfall24h: weather?.snowfall24h ?? 0,
-      rainfall24h: weather?.rainfall24h ?? 0
+      tempMeanC: weather?.temp_mean_c ?? weather?.temperature ?? 0,
+      windMaxMs: weather?.wind_max_ms ?? 0,
+      snowfall24hCm: weather?.snowfall_24h_cm ?? 0,
+      snowDepthCm: weather?.snow_depth_cm ?? 0,
+      rain24hMm: weather?.rain_24h_mm ?? 0
     },
     avalancheRisk: {
       score: avalancheRisk?.score ?? 0,
+      eawsLevel: avalancheRisk?.eawsLevel ?? 1,
       level: avalancheRisk?.level ?? 'Low'
     },
     floodRisk: {
@@ -32,20 +72,18 @@ function recordEvaluation({ villageId, villageName, coordinates, weather, avalan
 
   historyStore.unshift(entry);
   if (historyStore.length > MAX_HISTORY_ENTRIES) {
-    historyStore.pop();
+    historyStore.length = MAX_HISTORY_ENTRIES;
   }
-
+  scheduleFlush();
   return entry;
 }
 
-function getHistory(villageId, limit = 20) {
+function getHistory(villageId = null, limit = 25) {
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 25));
   if (villageId) {
-    return historyStore.filter(h => h.villageId === villageId).slice(0, limit);
+    return historyStore.filter(h => h.villageId === villageId).slice(0, safeLimit);
   }
-  return historyStore.slice(0, limit);
+  return historyStore.slice(0, safeLimit);
 }
 
-module.exports = {
-  recordEvaluation,
-  getHistory
-};
+module.exports = { recordEvaluation, getHistory };

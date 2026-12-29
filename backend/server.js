@@ -4,49 +4,50 @@ const cors = require('cors');
 const apiRoutes = require('./routes/api');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 5000;
 
-// Enable CORS for React frontend
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://127.0.0.1:5173', '*'],
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  origin: (origin, cb) => {
+    // Allow same-origin / CLI curl (no Origin header) and explicitly listed dev hosts
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    return cb(new Error(`Origin ${origin} not allowed by CORS`));
+  },
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type']
 }));
 
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 
-// Healthcheck endpoint
-app.get('/health', (req, res) => {
+app.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
-    service: 'HimVigil Express Backend',
+    service: 'HimVigil Express API',
+    version: '2.0.0',
     port: PORT,
     timestamp: new Date().toISOString()
   });
 });
 
-// Mount main API router
 app.use('/api', apiRoutes);
 
-// 404 Handler
 app.use((req, res) => {
   res.status(404).json({ error: 'Endpoint not found', path: req.path });
 });
 
-// Error handling middleware
-app.use((err, req, res, _next) => {
-  console.error('[Server Error]:', err.stack);
-  res.status(500).json({ error: 'Internal Server Error', message: err.message });
+app.use((err, _req, res, _next) => {
+  console.error('[Server Error]:', err.message);
+  res.status(500).json({ error: 'Internal Server Error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`====================================================`);
-  console.log(`🌲 HimVigil Backend running on http://localhost:${PORT}`);
-  console.log(`🏔️ API Endpoints:`);
-  console.log(`   - GET  http://localhost:${PORT}/api/villages`);
-  console.log(`   - GET  http://localhost:${PORT}/api/risk/:villageId`);
-  console.log(`   - POST http://localhost:${PORT}/api/simulate`);
-  console.log(`   - GET  http://localhost:${PORT}/api/alerts`);
-  console.log(`   - GET  http://localhost:${PORT}/health`);
-  console.log(`====================================================`);
-});
+if (require.main === module) {
+  app.listen(PORT, '127.0.0.1', () => {
+    console.log(`HimVigil API v2 listening on http://127.0.0.1:${PORT}`);
+  });
+}
+
+module.exports = app;

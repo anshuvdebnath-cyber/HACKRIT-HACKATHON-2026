@@ -3,18 +3,15 @@ export default {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
-    "../frontend/index.html",
-    "../frontend/src/**/*.{js,ts,jsx,tsx}",
-    "./frontend/index.html",
-    "./frontend/src/**/*.{js,ts,jsx,tsx}"
   ],
   theme: {
     extend: {
       fontFamily: {
         heading: ['Inter', 'sans-serif'],
-        serif: ['Inter', 'sans-serif'], // guarantees all existing heading classes render with Inter
+        serif: ['Inter', 'sans-serif'],
         sans: ['Roboto', 'sans-serif'],
         body: ['Roboto', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
         moss: {
@@ -23,7 +20,7 @@ export default {
           200: '#cbdcc4',
           300: '#a6c29b',
           400: '#7fa472',
-          500: '#5d7052', // PRD Low Risk color
+          500: '#5d7052',
           600: '#47573e',
           700: '#384432',
           800: '#2e3729',
@@ -35,7 +32,7 @@ export default {
           200: '#ebd4bf',
           300: '#deb898',
           400: '#d09b6f',
-          500: '#c18c5d', // PRD Moderate Risk color
+          500: '#c18c5d',
           600: '#a56f43',
           700: '#855435',
           800: '#6e442f',
@@ -47,7 +44,7 @@ export default {
           200: '#f0cfca',
           300: '#e3afa7',
           400: '#d1867b',
-          500: '#a85448', // PRD High Risk color
+          500: '#a85448',
           600: '#944237',
           700: '#7b352b',
           800: '#662f27',
@@ -70,5 +67,4 @@ export default {
     },
   },
   plugins: [],
-}
-
+};

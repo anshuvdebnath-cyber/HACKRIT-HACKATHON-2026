@@ -12,7 +12,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error("HimVigil runtime error caught by boundary:", error, errorInfo);
+    console.error('HimVigil runtime error:', error, errorInfo);
   }
 
   render() {
@@ -20,27 +20,19 @@ export default class ErrorBoundary extends React.Component {
       return (
         <div className="min-h-screen bg-[#f6f5f0] text-earth-900 flex items-center justify-center p-6 font-sans">
           <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-earth-300 shadow-xl text-center space-y-4">
-            <div className="w-14 h-14 bg-terracotta-100 text-terracotta-600 rounded-full flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-8 h-8" />
-            </div>
-            <h2 className="text-xl font-bold font-heading text-earth-900">
-              Something went wrong loading the dashboard
-            </h2>
-            <p className="text-sm text-earth-600 leading-relaxed">
-              {this.state.error?.message || 'An unexpected rendering error occurred.'}
-            </p>
+            <AlertTriangle className="w-10 h-10 text-terracotta-600 mx-auto" />
+            <h2 className="text-xl font-bold font-heading text-earth-900">Dashboard Error</h2>
+            <p className="text-xs text-earth-700 font-mono">{this.state.error?.message || 'Unexpected error.'}</p>
             <button
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-terracotta-600 hover:bg-terracotta-700 text-white font-bold rounded-xl text-sm shadow-md transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-terracotta-500 hover:bg-terracotta-600 text-white font-bold rounded-xl text-sm shadow transition cursor-pointer"
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>Reload Dashboard</span>
+              <RefreshCw className="w-4 h-4" /> Reload
             </button>
           </div>
         </div>
       );
     }
-
     return this.props.children;
   }
 }

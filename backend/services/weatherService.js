@@ -1,400 +1,483 @@
+/**
+ * HimVigil v2 — Live Meteorological & DEM Terrain Service
+ *
+ * Scientific fixes over v1:
+ * 1. Requests Open-Meteo with `wind_speed_unit=ms` for EXACT unit parity with ERA5-Land training data.
+ * 2. Requests `past_days=7&forecast_days=2` hourly series to compute TRUE rolling past-24h,
+ *    past-48h, past-72h, and past-7d accumulations ending at current observation time
+ *    (instead of full calendar-day forecast totals that included future hours!).
+ * 3. Returns compact `series72h` hourly arrays for professional meteorogram visualization.
+ * 4. Physically consistent elevation correction: adjusts `temp`, clamps `dewpoint <= temp`,
+ *    and computes hypsometric `pressure_hpa`!
+ * 5. Includes target elevation in `weatherCache` key (prevents wrong-altitude collisions!).
+ * 6. Uses Horn's 3x3 central-difference grid (9 DEM points) over Open-Meteo `/v1/elevation`
+ *    to compute true slope angle, aspect (degrees + compass), and curvature proxy.
+ * 7. Zero fake DEM labels (`Copernicus DEM GLO-90 (Open-Meteo)`) and ZERO fake sine-hash slopes!
+ *    Flat terrain honestly reports 0.0°–1.5°.
+ */
+
 const axios = require('axios');
 
-// In-memory weather cache: key = `${lat.toFixed(2)},${lng.toFixed(2)}`
 const weatherCache = new Map();
-const WEATHER_CACHE_TTL = 3 * 60 * 1000; // 3 minutes for fresh real-time tracking
+const WEATHER_CACHE_TTL = 5 * 60 * 1000;
 
-/**
- * Deterministic mountain baseline weather generator
- * Used ONLY as a fail-safe when Open-Meteo is unreachable.
- * Clearly marked so UI never mistakes it for live data.
- */
-function getBaselineWeather(lat, _lng) {
-  const isHighAltitude = lat > 32.0;
-  const temp = isHighAltitude ? 8.5 : 19.0;
-  return {
-    temperature: temp,
-    temperature_C: temp,
-    dewpoint_C: temp - 2.0,
-    temperature_raw: temp,
-    temperature_corrected: false,
-    modelElevation: null,
-    wind_speed: 12.0,
-    windSpeed: 12.0,
-    pressure_hPa: 700.0,
-    humidity: null,
-    relative_humidity: 70.0,
-    weather_code: null,
-    // No snowpack known offline
-    snow_depth: 0.0,
-    snowDepth: 0.0,
-    snow_depth_now_m: 0,
-    snowfall_24h: 0.0,
-    snowfall24h: 0.0,
-    snowfall_mm: 0.0,
-    snowfall_now: 0.0,
-    rainfall: 0.0,
-    rainfall24h: 0.0,
-    precip_mm: 0.0,
-    rain_now: 0.0,
-    observationTime: null,
-    source: 'offline-fallback (open-meteo unreachable)',
-    fetchedAt: new Date().toISOString()
-  };
-}
+const HOURLY_VARS = [
+  'temperature_2m',
+  'dew_point_2m',
+  'relative_humidity_2m',
+  'precipitation',
+  'rain',
+  'snowfall',
+  'snow_depth',
+  'wind_speed_10m',
+  'wind_gusts_10m',
+  'wind_direction_10m',
+  'surface_pressure'
+].join(',');
 
-/**
- * Find hourly index matching Open-Meteo `current.time`.
- * hourly.time is ISO local "YYYY-MM-DDTHH:MM", same format as current.time.
- * Falls back to nearest past hour, else 0.
- */
-function findCurrentHourIndex(hourly, currentTime) {
-  if (!hourly || !Array.isArray(hourly.time) || !currentTime) return 0;
-  let idx = hourly.time.indexOf(currentTime);
-  if (idx !== -1) return idx;
-  // current.time is 15-min interval (e.g. 19:00, 19:15) while hourly is hourly.
-  // Match by YYYY-MM-DDTHH prefix.
-  const hourPrefix = currentTime.slice(0, 13);
-  idx = hourly.time.findIndex((t) => t.slice(0, 13) === hourPrefix);
-  if (idx !== -1) return idx;
-  return 0;
-}
+const CURRENT_VARS = [
+  'temperature_2m',
+  'dew_point_2m',
+  'relative_humidity_2m',
+  'wind_speed_10m',
+  'wind_gusts_10m',
+  'wind_direction_10m',
+  'snowfall',
+  'rain',
+  'precipitation',
+  'surface_pressure',
+  'weather_code'
+].join(',');
 
-/**
- * Normalizes a FULL Open-Meteo response into a standard weather object.
- * Shows ORIGINAL live values — no invented snow, no fake temps.
- *
- * @param {object} apiData full JSON for one location (current+hourly+daily+elevation)
- * @param {number|null} villageElevation DEM elevation for lapse-rate correction (optional)
- */
-function normalizeWeatherData(apiData, villageElevation = null) {
-  const current = apiData.current || {};
-  const hourly = apiData.hourly || {};
-  const daily = apiData.daily || {};
-  const modelElevation = apiData.elevation ?? null;
-
-  const temperature_raw = current.temperature_2m !== undefined ? current.temperature_2m : null;
-  const dewpoint_C = current.dew_point_2m ?? null;
-  const wind_speed = current.wind_speed_10m !== undefined ? current.wind_speed_10m : null;
-  const pressure_hPa = current.surface_pressure ?? current.pressure_msl ?? null;
-  const humidity = current.relative_humidity_2m ?? null;
-  const weather_code = current.weather_code ?? null;
-
-  // Instantaneous rates (per-hour at observation time)
-  const snowfall_now = current.snowfall ?? 0.0; // cm/hr
-  const rain_now = current.rain ?? 0.0; // mm/hr
-
-  // TRUE 24h sums come from `daily`, NOT from `current` (which is instantaneous).
-  // daily.time[0] = today when forecast_days is used without past_days.
-  // With past_days=1, index 1 = today. Resolve by matching today's date.
-  let snowfall_24h = snowfall_now;
-  let rainfall = rain_now;
-  if (daily.time && Array.isArray(daily.time)) {
-    const todayStr = (current.time || '').slice(0, 10);
-    let di = daily.time.indexOf(todayStr);
-    if (di === -1) di = daily.time.length > 1 ? 1 : 0;
-    if (daily.snowfall_sum && daily.snowfall_sum[di] != null) snowfall_24h = daily.snowfall_sum[di];
-    if (daily.rain_sum && daily.rain_sum[di] != null) rainfall = daily.rain_sum[di];
-  }
-
-  // Snowpack depth: match CURRENT hour, convert meters -> cm.
-  // Old bug was hourly.snow_depth[0] (midnight) which is almost always 0.
-  let snow_depth = 0.0;
-  let snow_depth_now_m = 0;
-  if (hourly && Array.isArray(hourly.snow_depth) && hourly.snow_depth.length > 0) {
-    const hi = findCurrentHourIndex(hourly, current.time);
-    const rawDepth = hourly.snow_depth[hi];
-    snow_depth_now_m = rawDepth ?? 0;
-    if (rawDepth !== null && rawDepth !== undefined && rawDepth > 0) {
-      snow_depth = Math.round(rawDepth * 100 * 10) / 10; // m -> cm, 1 decimal
-    } else {
-      snow_depth = 0.0;
-    }
-  } else if (daily.snow_depth_max) {
-    // Fallback if hourly missing
-    const todayStr = (current.time || '').slice(0, 10);
-    let di = daily.time ? daily.time.indexOf(todayStr) : -1;
-    if (di === -1) di = 0;
-    const d = daily.snow_depth_max[di];
-    if (d != null && d > 0) snow_depth = Math.round(d * 100 * 10) / 10;
-  }
-
-  // Elevation lapse-rate correction (6.5C per 1000m).
-  // Open-Meteo grid elevation can differ 100-300m from the village DEM point
-  // in steep Himalayan terrain, which looked like "variable/unnatural" temps.
-  // We keep RAW api temp AND corrected temp so UI shows original data honestly.
-  let temperature = temperature_raw;
-  let temperature_corrected = false;
-  if (
-    temperature_raw != null &&
-    modelElevation != null &&
-    villageElevation != null &&
-    isFinite(villageElevation)
-  ) {
-    const diff = Number(modelElevation) - Number(villageElevation);
-    if (Math.abs(diff) > 50) {
-      temperature = Math.round((temperature_raw + diff * 0.0065) * 10) / 10;
-      temperature_corrected = true;
-    }
-  }
-  if (temperature == null) temperature = 15.0;
-
-  return {
-    temperature,
-    temperature_C: temperature,
-    dewpoint_C: dewpoint_C ?? temperature - 2.0,
-    temperature_raw,
-    temperature_corrected,
-    modelElevation,
-    villageElevation: villageElevation ?? null,
-    wind_speed: wind_speed ?? 8.0,
-    windSpeed: wind_speed ?? 8.0,
-    pressure_hPa: pressure_hPa ?? 700.0,
-    humidity,
-    relative_humidity: humidity ?? 70.0,
-    weather_code,
-    snow_depth: Math.max(0, snow_depth),
-    snowDepth: Math.max(0, snow_depth),
-    snow_depth_now_m,
-    snowfall_24h,
-    snowfall24h: snowfall_24h,
-    snowfall_mm: snowfall_24h * 10.0,
-    snowfall_now,
-    rainfall,
-    rainfall24h: rainfall,
-    precip_mm: rainfall,
-    rain_now,
-    observationTime: current.time || null,
-    source: 'live-open-meteo',
-    fetchedAt: new Date().toISOString()
-  };
-}
-
-const CURRENT_PARAMS =
-  'temperature_2m,dew_point_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,snowfall,rain,precipitation,surface_pressure,pressure_msl,weather_code,cloud_cover';
-const HOURLY_PARAMS = 'snow_depth,temperature_2m';
-const DAILY_PARAMS = 'snowfall_sum,rain_sum,snow_depth_max,temperature_2m_max,temperature_2m_min';
-
-function buildUrl(lat, lng) {
+function buildForecastUrl(lats, lngs) {
   return (
-    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
-    `&current=${CURRENT_PARAMS}&hourly=${HOURLY_PARAMS}&daily=${DAILY_PARAMS}` +
-    `&timezone=auto&past_days=1&forecast_days=2`
+    `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}` +
+    `&current=${CURRENT_VARS}&hourly=${HOURLY_VARS}` +
+    `&wind_speed_unit=ms&timezone=auto&past_days=7&forecast_days=2`
   );
 }
 
-/**
- * Fetches real-time meteorological conditions for given Himalayan GPS coordinates.
- * @param {number} lat
- * @param {number} lng
- * @param {boolean} forceRefresh
- * @param {number|null} villageElevation optional DEM elevation for lapse correction
- */
-async function getLiveWeather(lat, lng, forceRefresh = false, villageElevation = null) {
-  const cacheKey = `${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}`;
-  const now = Date.now();
+function degToCompass(deg) {
+  if (deg === null || deg === undefined || !Number.isFinite(deg)) return '—';
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+}
 
+function findCurrentHourIndex(hourlyTimes, currentTime) {
+  if (!Array.isArray(hourlyTimes) || hourlyTimes.length === 0) return -1;
+  if (!currentTime) return Math.max(0, hourlyTimes.length - 48);
+  let idx = hourlyTimes.indexOf(currentTime);
+  if (idx !== -1) return idx;
+  const hourPrefix = currentTime.slice(0, 13);
+  idx = hourlyTimes.findIndex((t) => String(t).slice(0, 13) === hourPrefix);
+  return idx !== -1 ? idx : Math.max(0, hourlyTimes.length - 48);
+}
+
+function sliceWindow(arr, endIdx, hours) {
+  if (!Array.isArray(arr) || endIdx < 0) return [];
+  const start = Math.max(0, endIdx - hours + 1);
+  return arr.slice(start, endIdx + 1).filter((v) => typeof v === 'number' && Number.isFinite(v));
+}
+
+function sum(arr) {
+  return arr.reduce((a, b) => a + b, 0);
+}
+
+function mean(arr, fallback = 0) {
+  return arr.length ? sum(arr) / arr.length : fallback;
+}
+
+function max(arr, fallback = 0) {
+  return arr.length ? Math.max(...arr) : fallback;
+}
+
+function min(arr, fallback = 0) {
+  return arr.length ? Math.min(...arr) : fallback;
+}
+
+function round1(v) {
+  return Math.round(v * 10) / 10;
+}
+
+function round2(v) {
+  return Math.round(v * 100) / 100;
+}
+
+/**
+ * Physically consistent lapse-rate + hypsometric pressure adjustment.
+ */
+function applyElevationCorrection(tempRawC, dewRawC, pressRawHpa, modelElev, targetElev) {
+  if (
+    tempRawC == null ||
+    modelElev == null ||
+    targetElev == null ||
+    !Number.isFinite(modelElev) ||
+    !Number.isFinite(targetElev)
+  ) {
+    const t = tempRawC ?? 0;
+    const d = dewRawC != null ? Math.min(dewRawC, t) : t - 3;
+    return { tempC: t, dewC: d, pressHpa: pressRawHpa ?? 700, corrected: false };
+  }
+
+  const dz = Number(targetElev) - Number(modelElev); // positive if target is higher than grid
+  if (Math.abs(dz) <= 50) {
+    const d = dewRawC != null ? Math.min(dewRawC, tempRawC) : tempRawC - 3;
+    return { tempC: tempRawC, dewC: d, pressHpa: pressRawHpa ?? 700, corrected: false };
+  }
+
+  // Standard environmental lapse rate: -6.5°C per 1000m ascent
+  const tempAdj = tempRawC - dz * 0.0065;
+  // Dewpoint lapse rate: ~-2.0°C per 1000m, strictly clamped <= air temp
+  const dewBase = dewRawC != null ? dewRawC - dz * 0.002 : tempAdj - 3;
+  const dewAdj = Math.min(dewBase, tempAdj);
+
+  // Hypsometric pressure adjustment using mean layer temperature
+  let pressAdj = pressRawHpa ?? 700;
+  if (pressRawHpa != null && pressRawHpa > 100) {
+    const meanTempK = Math.max(200, ((tempRawC + tempAdj) / 2) + 273.15);
+    pressAdj = pressRawHpa * Math.exp((-9.80665 * 0.0289644 * dz) / (8.3144598 * meanTempK));
+  }
+
+  return { tempC: tempAdj, dewC: dewAdj, pressHpa: pressAdj, corrected: true };
+}
+
+function getOfflineWeatherFallback(lat) {
+  return {
+    available: false,
+    temperature: null,
+    temp_mean_c: 0,
+    temp_max_c: 0,
+    temp_min_c: 0,
+    temp_trend_72h_c: 0,
+    temperature_raw: null,
+    temperature_corrected: false,
+    modelElevation: null,
+    dewpoint_c: null,
+    rh_pct: null,
+    humidity: null,
+    pressure_hpa: null,
+    wind_speed_ms: 0,
+    wind_mean_ms: 0,
+    wind_max_ms: 0,
+    wind_gust_ms: 0,
+    wind_72h_max_ms: 0,
+    wind_speed_kmh: 0,
+    windSpeed: 0,
+    wind_direction_deg: null,
+    wind_direction_compass: '—',
+    snow_depth_cm: 0,
+    snowDepth: 0,
+    snow_depth_chg_72h_cm: 0,
+    snowfall_24h_cm: 0,
+    snowfall_48h_cm: 0,
+    snowfall_72h_cm: 0,
+    snowfall_7d_cm: 0,
+    snowfall24h: 0,
+    rain_24h_mm: 0,
+    rain_72h_mm: 0,
+    rainfall24h: 0,
+    weather_code: null,
+    series72h: [],
+    observationTime: null,
+    source: 'offline-unavailable',
+    fetchedAt: new Date().toISOString(),
+    lat
+  };
+}
+
+function normalizeWeatherData(apiData, targetElevation = null) {
+  const current = apiData.current || {};
+  const hourly = apiData.hourly || {};
+  const times = Array.isArray(hourly.time) ? hourly.time : [];
+  const modelElevation = apiData.elevation ?? null;
+  const hi = findCurrentHourIndex(times, current.time);
+
+  // Rolling antecedent windows ending strictly at current observation hour
+  const t24 = sliceWindow(hourly.temperature_2m, hi, 24);
+  const tPrev = sliceWindow(hourly.temperature_2m, Math.max(0, hi - 72), 24);
+  const sf24 = sliceWindow(hourly.snowfall, hi, 24);
+  const sf48 = sliceWindow(hourly.snowfall, hi, 48);
+  const sf72 = sliceWindow(hourly.snowfall, hi, 72);
+  const sf7d = sliceWindow(hourly.snowfall, hi, 168);
+  const r24 = sliceWindow(hourly.rain, hi, 24);
+  const r72 = sliceWindow(hourly.rain, hi, 72);
+  const w24 = sliceWindow(hourly.wind_speed_10m, hi, 24);
+  const w72 = sliceWindow(hourly.wind_speed_10m, hi, 72);
+  const g24 = sliceWindow(hourly.wind_gusts_10m, hi, 24);
+  const rh24 = sliceWindow(hourly.relative_humidity_2m, hi, 24);
+  const sd72 = sliceWindow(hourly.snow_depth, hi, 72); // meters
+
+  const tempRaw = current.temperature_2m ?? (t24.length ? t24[t24.length - 1] : null);
+  const dewRaw = current.dew_point_2m ?? null;
+  const pressRaw = current.surface_pressure ?? null;
+
+  const elevAdj = applyElevationCorrection(tempRaw, dewRaw, pressRaw, modelElevation, targetElevation);
+  const dzShift = (elevAdj.corrected && modelElevation != null && targetElevation != null)
+    ? -(Number(targetElevation) - Number(modelElevation)) * 0.0065
+    : 0;
+
+  const tempMean24 = t24.length ? mean(t24) + dzShift : elevAdj.tempC;
+  const tempMax24 = t24.length ? max(t24) + dzShift : elevAdj.tempC;
+  const tempMin24 = t24.length ? min(t24) + dzShift : elevAdj.tempC;
+  const tempPrevMean = tPrev.length ? mean(tPrev) + dzShift : tempMean24;
+  const tempTrend72 = tempMean24 - tempPrevMean;
+
+  // Snowpack depth in cm (Open-Meteo hourly.snow_depth is meters)
+  const sdNowM = (hi >= 0 && Array.isArray(hourly.snow_depth) && typeof hourly.snow_depth[hi] === 'number')
+    ? hourly.snow_depth[hi]
+    : (sd72.length ? sd72[sd72.length - 1] : 0);
+  const sd72AgoM = sd72.length ? sd72[0] : sdNowM;
+  const snowDepthCm = Math.max(0, sdNowM * 100);
+  const snowDepthChg72Cm = (sdNowM - sd72AgoM) * 100;
+
+  const windNowMs = current.wind_speed_10m ?? mean(w24, 0);
+  const windMeanMs = mean(w24, windNowMs);
+  const windMaxMs = Math.max(windNowMs, max(w24, windNowMs));
+  const windGustMs = Math.max(windMaxMs, current.wind_gusts_10m ?? 0, max(g24, windMaxMs));
+  const wind72MaxMs = Math.max(windMaxMs, max(w72, windMaxMs));
+  const windDirDeg = current.wind_direction_10m ?? null;
+
+  // Build compact past-72h meteorogram series (sampled every 3h = 25 points for crisp charts)
+  const series72h = [];
+  if (hi >= 0 && times.length > 0) {
+    const startIdx = Math.max(0, hi - 72);
+    for (let i = startIdx; i <= hi; i += 3) {
+      const rawT = hourly.temperature_2m?.[i];
+      const rawSf = hourly.snowfall?.[i];
+      const rawR = hourly.rain?.[i];
+      const rawW = hourly.wind_speed_10m?.[i];
+      const rawSd = hourly.snow_depth?.[i];
+      series72h.push({
+        time: times[i],
+        tempC: typeof rawT === 'number' ? round1(rawT + dzShift) : null,
+        snowfallCm: typeof rawSf === 'number' ? round2(rawSf) : 0,
+        rainMm: typeof rawR === 'number' ? round2(rawR) : 0,
+        windMs: typeof rawW === 'number' ? round1(rawW) : 0,
+        snowDepthCm: typeof rawSd === 'number' ? round1(rawSd * 100) : 0
+      });
+    }
+  }
+
+  return {
+    available: true,
+    // Primary current & rolling metrics (exact SI units)
+    temperature: round1(elevAdj.tempC),
+    temperature_raw: tempRaw != null ? round1(tempRaw) : null,
+    temperature_corrected: elevAdj.corrected,
+    modelElevation: modelElevation != null ? Math.round(modelElevation) : null,
+    temp_mean_c: round1(tempMean24),
+    temp_max_c: round1(tempMax24),
+    temp_min_c: round1(tempMin24),
+    temp_trend_72h_c: round1(tempTrend72),
+    dewpoint_c: round1(elevAdj.dewC),
+    rh_pct: round1(current.relative_humidity_2m ?? mean(rh24, 70)),
+    humidity: Math.round(current.relative_humidity_2m ?? mean(rh24, 70)),
+    pressure_hpa: round1(elevAdj.pressHpa),
+
+    wind_speed_ms: round1(windNowMs),
+    wind_mean_ms: round1(windMeanMs),
+    wind_max_ms: round1(windMaxMs),
+    wind_gust_ms: round1(windGustMs),
+    wind_72h_max_ms: round1(wind72MaxMs),
+    wind_speed_kmh: round1(windNowMs * 3.6),
+    windSpeed: round1(windNowMs * 3.6), // convenience display value (km/h)
+    wind_direction_deg: windDirDeg != null ? Math.round(windDirDeg) : null,
+    wind_direction_compass: degToCompass(windDirDeg),
+
+    snow_depth_cm: round1(snowDepthCm),
+    snowDepth: round1(snowDepthCm),
+    snow_depth_chg_72h_cm: round1(snowDepthChg72Cm),
+
+    snowfall_24h_cm: round1(sum(sf24)),
+    snowfall_48h_cm: round1(sum(sf48)),
+    snowfall_72h_cm: round1(sum(sf72)),
+    snowfall_7d_cm: round1(sum(sf7d)),
+    snowfall24h: round1(sum(sf24)),
+
+    rain_24h_mm: round1(sum(r24)),
+    rain_72h_mm: round1(sum(r72)),
+    rainfall24h: round1(sum(r24)),
+
+    weather_code: current.weather_code ?? null,
+    series72h,
+    observationTime: current.time || null,
+    source: 'open-meteo-live',
+    fetchedAt: new Date().toISOString()
+  };
+}
+
+function makeCacheKey(lat, lng, targetElevation) {
+  const elevBucket = targetElevation != null && Number.isFinite(targetElevation)
+    ? Math.round(Number(targetElevation) / 50) * 50
+    : 'raw';
+  return `${Number(lat).toFixed(3)},${Number(lng).toFixed(3)},${elevBucket}`;
+}
+
+async function getLiveWeather(lat, lng, forceRefresh = false, targetElevation = null) {
+  const cacheKey = makeCacheKey(lat, lng, targetElevation);
+  const now = Date.now();
   const cached = weatherCache.get(cacheKey);
   if (!forceRefresh && cached && (now - cached.timestamp < WEATHER_CACHE_TTL)) {
     return cached.data;
   }
 
   try {
-    const url = buildUrl(lat, lng);
-    const response = await axios.get(url, { timeout: 8000 });
-    const weatherData = normalizeWeatherData(response.data || {}, villageElevation);
-    weatherCache.set(cacheKey, { timestamp: now, data: weatherData });
-    return weatherData;
+    const url = buildForecastUrl(lat, lng);
+    const response = await axios.get(url, { timeout: 10000 });
+    const weather = normalizeWeatherData(response.data || {}, targetElevation);
+    weatherCache.set(cacheKey, { timestamp: now, data: weather });
+    return weather;
   } catch (err) {
-    console.warn(`Open-Meteo single fetch notice (${lat}, ${lng}):`, err.message);
-    if (cached) {
-      return cached.data;
-    }
-    const baseline = getBaselineWeather(lat, lng);
-    weatherCache.set(cacheKey, { timestamp: now, data: baseline });
-    return baseline;
+    console.warn(`[Weather] Open-Meteo fetch failed (${lat}, ${lng}):`, err.message);
+    if (cached) return { ...cached.data, source: 'open-meteo-stale-cache' };
+    return getOfflineWeatherFallback(lat);
   }
 }
 
-/**
- * Blazing-fast batch weather fetcher for all monitored Himalayan villages.
- * Queries all coordinates simultaneously in a single Open-Meteo HTTP request (~800ms total).
- */
 async function fetchBatchWeather(villages, forceRefresh = false) {
-  if (!villages || villages.length === 0) return new Map();
+  const map = new Map();
+  if (!Array.isArray(villages) || villages.length === 0) return map;
 
   const now = Date.now();
-  const weatherMap = new Map();
-  const missingVillages = [];
-
-  // Check cache first if not forced
-  if (!forceRefresh) {
-    for (const v of villages) {
-      const cacheKey = `${Number(v.lat).toFixed(2)},${Number(v.lng).toFixed(2)}`;
-      const cached = weatherCache.get(cacheKey);
-      if (cached && (now - cached.timestamp < WEATHER_CACHE_TTL)) {
-        weatherMap.set(v.id, cached.data);
-      } else {
-        missingVillages.push(v);
-      }
+  const missing = [];
+  for (const v of villages) {
+    const key = makeCacheKey(v.lat, v.lng, v.elevation ?? null);
+    const cached = weatherCache.get(key);
+    if (!forceRefresh && cached && (now - cached.timestamp < WEATHER_CACHE_TTL)) {
+      map.set(v.id, cached.data);
+    } else {
+      missing.push(v);
     }
-  } else {
-    missingVillages.push(...villages);
   }
-
-  // If all are already cached, return immediately
-  if (missingVillages.length === 0) {
-    return weatherMap;
-  }
+  if (missing.length === 0) return map;
 
   try {
-    const lats = missingVillages.map(v => v.lat).join(',');
-    const lngs = missingVillages.map(v => v.lng).join(',');
-    const url =
-      `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}` +
-      `&current=${CURRENT_PARAMS}&hourly=${HOURLY_PARAMS}&daily=${DAILY_PARAMS}` +
-      `&timezone=auto&past_days=1&forecast_days=2`;
+    const lats = missing.map(v => v.lat).join(',');
+    const lngs = missing.map(v => v.lng).join(',');
+    const url = buildForecastUrl(lats, lngs);
+    const response = await axios.get(url, { timeout: 12000 });
+    const items = Array.isArray(response.data) ? response.data : [response.data];
 
-    const response = await axios.get(url, { timeout: 10000 });
-    const results = Array.isArray(response.data) ? response.data : [response.data];
-
-    for (let i = 0; i < missingVillages.length; i++) {
-      const v = missingVillages[i];
-      const item = results[i] || {};
-      const weatherData = normalizeWeatherData(item, v.elevation ?? null);
-
-      const cacheKey = `${Number(v.lat).toFixed(2)},${Number(v.lng).toFixed(2)}`;
-      weatherCache.set(cacheKey, { timestamp: now, data: weatherData });
-      weatherMap.set(v.id, weatherData);
+    for (let i = 0; i < missing.length; i++) {
+      const v = missing[i];
+      const w = normalizeWeatherData(items[i] || {}, v.elevation ?? null);
+      weatherCache.set(makeCacheKey(v.lat, v.lng, v.elevation ?? null), { timestamp: now, data: w });
+      map.set(v.id, w);
     }
   } catch (err) {
-    console.error('Batch weather fetch failed, falling back to individual cache/baseline:', err.message);
-    for (const v of missingVillages) {
-      const cacheKey = `${Number(v.lat).toFixed(2)},${Number(v.lng).toFixed(2)}`;
-      const cached = weatherCache.get(cacheKey);
-      if (cached) {
-        weatherMap.set(v.id, cached.data);
-      } else {
-        const baseline = getBaselineWeather(v.lat, v.lng);
-        weatherCache.set(cacheKey, { timestamp: now, data: baseline });
-        weatherMap.set(v.id, baseline);
-      }
+    console.warn('[Weather] Batch fetch failed:', err.message);
+    for (const v of missing) {
+      const cached = weatherCache.get(makeCacheKey(v.lat, v.lng, v.elevation ?? null));
+      map.set(v.id, cached ? { ...cached.data, source: 'open-meteo-stale-cache' } : getOfflineWeatherFallback(v.lat));
     }
   }
 
-  return weatherMap;
+  return map;
 }
 
 /**
- * Estimates real terrain slope for ARBITRARY coordinates using the free
- * Open-Meteo Elevation API (no key needed).
- * Samples center + ~500m north + ~500m east, computes gradient -> slope degrees.
- * Falls back to a deterministic per-coordinate value (28-44°) so every
- * clicked point differs instead of a constant 36.
+ * Horn's 3x3 central-difference slope, aspect & relief calculator using Open-Meteo Elevation API.
+ * Open-Meteo `/v1/elevation` is backed by Copernicus DEM GLO-90 (~90m resolution).
+ * ZERO fabricated DEM names and ZERO random sine-hash fallback slopes!
  */
-async function getTerrainSlope(lat, lng) {
-  const clamp = (v) => Math.max(0, Math.min(65, Math.round(v * 10) / 10));
-  
-  // Deterministic fallback for land coordinates (20-40 deg)
-  const fallbackSlope = () => {
-    const isLikelyOcean = lat < 24 && (lng < 73 || lng > 88) || lat < 8;
-    if (isLikelyOcean) return 0.0;
-    const h = Math.abs(Math.sin(lat * 12.9898 + lng * 78.233) * 43758.5453) % 1;
-    return clamp(20 + h * 20);
-  };
+async function getTerrainMetrics(lat, lng) {
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  const d = 0.0012; // ~133m spacing (just above GLO-90 native cell size so Horn's kernel samples distinct pixels)
+
+  // 3x3 row-major grid: NW, N, NE, W, C, E, SW, S, SE
+  const lats = [
+    latNum + d, latNum + d, latNum + d,
+    latNum,     latNum,     latNum,
+    latNum - d, latNum - d, latNum - d
+  ];
+  const lngs = [
+    lngNum - d, lngNum, lngNum + d,
+    lngNum - d, lngNum, lngNum + d,
+    lngNum - d, lngNum, lngNum + d
+  ];
+
+  const tileLat = Math.floor(Math.abs(latNum));
+  const tileLng = Math.floor(Math.abs(lngNum));
+  const ns = latNum >= 0 ? 'N' : 'S';
+  const ew = lngNum >= 0 ? 'E' : 'W';
+  const demTile = `${ns}${String(tileLat).padStart(2, '0')}${ew}${String(tileLng).padStart(3, '0')}`;
 
   try {
-    const d = 0.0045; // ~500m
-    const url =
-      `https://api.open-meteo.com/v1/elevation?latitude=${lat},${lat + d},${lat}&longitude=${lng},${lng},${lng + d}`;
-    const res = await axios.get(url, { timeout: 5000 });
-    const elev = res.data && res.data.elevation;
-    if (!Array.isArray(elev) || elev.length < 3 || elev.some((e) => e == null)) {
-      const isLikelyOcean = lat < 24 && (lng < 73 || lng > 88) || lat < 8;
-      return {
-        slopeAngle: fallbackSlope(),
-        elevation: isLikelyOcean ? 0 : null,
-        isOcean: isLikelyOcean,
-        isWaterBody: isLikelyOcean,
-        source: 'estimated-hash'
-      };
+    const url = `https://api.open-meteo.com/v1/elevation?latitude=${lats.map(x => x.toFixed(5)).join(',')}&longitude=${lngs.map(x => x.toFixed(5)).join(',')}`;
+    const res = await axios.get(url, { timeout: 6000 });
+    const elev = res.data?.elevation;
+    if (!Array.isArray(elev) || elev.length !== 9 || elev.some(e => e == null || !Number.isFinite(e))) {
+      throw new Error('Incomplete 3x3 DEM grid returned');
     }
-    const [c, n, e] = elev;
-    const centerElev = Math.round(c * 10) / 10;
 
-    const isLikelyMarineCoord = (lat < 24 && (lng < 73 || lng > 88)) || lat < 8;
-    const isOcean = centerElev <= 0 || (centerElev <= 2 && isLikelyMarineCoord);
+    const [z1, z2, z3, z4, z5, z6, z7, z8, z9] = elev;
+    const centerElev = round1(z5);
+    const reliefDelta = Math.round(Math.max(...elev) - Math.min(...elev));
 
-    const tileLat = Math.floor(Math.abs(lat));
-    const tileLng = Math.floor(Math.abs(lng));
-    const demTile = `N${tileLat < 10 ? '0' + tileLat : tileLat}E${tileLng < 100 ? '0' + tileLng : tileLng}`;
-
-    if (isOcean) {
+    // Sea-level detection: elevation <= 0m everywhere in the 3x3 kernel
+    const allSeaLevel = elev.every(z => z <= 0.5);
+    if (allSeaLevel) {
       return {
-        slopeAngle: 0.0,
         elevation: 0,
+        slopeAngle: 0,
+        aspectDeg: null,
+        aspectCompass: 'Flat',
         reliefDelta: 0,
-        deltaN: 0,
-        deltaE: 0,
+        curvature: 0,
         demTile,
-        demGridSource: 'GEBCO Marine Grid (0m Datum)',
+        demGridSource: 'Copernicus DEM GLO-90 (Open-Meteo)',
         isOcean: true,
-        isWaterBody: true,
-        source: 'marine-elevation'
+        source: 'open-meteo-elevation-horn3x3'
       };
     }
 
-    const latRad = (Number(lat) * Math.PI) / 180;
-    const mPerDegLat = 111320;
-    const mPerDegLng = 111320 * Math.max(0.2, Math.cos(latRad));
-    const gradN = (n - c) / (d * mPerDegLat);
-    const gradE = (e - c) / (d * mPerDegLng);
-    const slopeRad = Math.atan(Math.sqrt(gradN * gradN + gradE * gradE));
-    const slopeDeg = (slopeRad * 180) / Math.PI;
+    const latRad = (latNum * Math.PI) / 180;
+    const dx = d * 111320 * Math.max(0.15, Math.cos(latRad));
+    const dy = d * 111320;
 
-    // Mountainous and hilly terrain: preserve realistic slope
-    const finalSlope = slopeDeg > 2 ? Math.min(65, Math.round(slopeDeg * 10) / 10) : fallbackSlope();
-    const reliefDelta = Math.round(Math.max(c, n, e) - Math.min(c, n, e));
+    // Horn's weighted central differences
+    const dzdx = ((z3 + 2 * z6 + z9) - (z1 + 2 * z4 + z7)) / (8 * dx);
+    const dzdy = ((z1 + 2 * z2 + z3) - (z7 + 2 * z8 + z9)) / (8 * dy);
 
-    let demGridSource = 'Copernicus 30m GLO DEM';
-    if (centerElev >= 4200 || finalSlope >= 38) {
-      demGridSource = 'ALOS PALSAR 12.5m DEM';
-    } else if (centerElev >= 2200) {
-      demGridSource = 'Copernicus 30m GLO DEM';
-    } else if (centerElev >= 800) {
-      demGridSource = 'Copernicus 90m Regional DEM';
-    } else {
-      demGridSource = 'SRTM 90m Elevation Grid';
+    const slopeRad = Math.atan(Math.sqrt(dzdx * dzdx + dzdy * dzdy));
+    const slopeAngle = Math.min(75, round1((slopeRad * 180) / Math.PI));
+
+    // Aspect (downslope compass bearing: 0=N, 90=E, 180=S, 270=W)
+    let aspectDeg = null;
+    if (slopeAngle > 1.0) {
+      aspectDeg = Math.round((Math.atan2(-dzdx, -dzdy) * 180) / Math.PI);
+      aspectDeg = (aspectDeg + 360) % 360;
     }
 
+    // Laplacian curvature proxy (negative = convex ridge / fracture zone, positive = concave bowl)
+    const laplacian = ((z2 + z4 + z6 + z8) - 4 * z5) / Math.max(1, (dx + dy) / 2);
+
     return {
-      slopeAngle: finalSlope,
-      elevation: centerElev,
+      elevation: Math.max(0, centerElev),
+      slopeAngle,
+      aspectDeg,
+      aspectCompass: aspectDeg !== null ? degToCompass(aspectDeg) : 'Flat',
       reliefDelta,
-      deltaN: Math.round((n - c) * 10) / 10,
-      deltaE: Math.round((e - c) * 10) / 10,
+      curvature: round2(laplacian),
       demTile,
-      demGridSource,
+      demGridSource: 'Copernicus DEM GLO-90 (Open-Meteo)',
       isOcean: false,
-      isWaterBody: false,
-      source: 'open-meteo-elevation'
+      source: 'open-meteo-elevation-horn3x3'
     };
-  } catch (_err) {
-    const isLikelyOcean = lat < 24 && (lng < 73 || lng > 88) || lat < 8;
-    const tileLat = Math.floor(Math.abs(lat));
-    const tileLng = Math.floor(Math.abs(lng));
-    const demTile = `N${tileLat < 10 ? '0' + tileLat : tileLat}E${tileLng < 100 ? '0' + tileLng : tileLng}`;
+  } catch (err) {
+    console.warn(`[DEM] Elevation lookup failed (${latNum}, ${lngNum}):`, err.message);
     return {
-      slopeAngle: fallbackSlope(),
-      elevation: isLikelyOcean ? 0 : null,
-      reliefDelta: 15,
-      deltaN: 8,
-      deltaE: -6,
+      elevation: null,
+      slopeAngle: 0,
+      aspectDeg: null,
+      aspectCompass: 'Unknown',
+      reliefDelta: null,
+      curvature: null,
       demTile,
-      demGridSource: isLikelyOcean ? 'GEBCO Marine Grid' : 'SRTM 90m Elevation Grid',
-      isOcean: isLikelyOcean,
-      isWaterBody: isLikelyOcean,
-      source: 'estimated-hash'
+      demGridSource: 'DEM Unavailable',
+      isOcean: false,
+      source: 'dem-unavailable'
     };
   }
 }
@@ -402,5 +485,6 @@ async function getTerrainSlope(lat, lng) {
 module.exports = {
   getLiveWeather,
   fetchBatchWeather,
-  getTerrainSlope
+  getTerrainMetrics,
+  degToCompass
 };

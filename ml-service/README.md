@@ -1,51 +1,27 @@
-# HimVigil — ML Service (FastAPI + XGBoost)
+# HimVigil ML Service (FastAPI + XGBoost v2)
 
-This folder contains the **FastAPI ML Microservice** for Teammates A & B (Your brother).
+Serves calibrated avalanche release probabilities, EAWS 5-level danger ratings, active avalanche problem tags, and **signed TreeSHAP** feature attributions.
 
----
+## Structure
+- `main.py` — Production FastAPI inference service (`http://127.0.0.1:8000`).
+- `training/build_dataset.py` — Builds `data/avalanche_dataset_v2.csv` from `data/HiAVALDB.csv` + Open-Meteo ERA5-Land Archive (cached locally under `data/cache/`).
+- `training/train.py` — Group-KFold temporal CV benchmark (`LogisticRegression`, `RandomForest`, `HistGradientBoosting`, `XGBoost`), OOF isotonic calibration, real TreeSHAP evaluation, and artifact export.
+- `artifacts/` — Single source of truth (`model.json`, `calibrator.json`, `feature_schema.json`, `model_card.json`). No binary `.pkl` files tracked in git.
 
-## 🚀 How to Run the ML Service
+## Commands (from repo root)
+```bash
+# Build/refresh dataset (uses local cache when present)
+.venv\Scripts\python.exe ml-service/training/build_dataset.py
 
-1. **Install dependencies**:
-   ```bash
-   cd ml-service
-   pip install -r requirements.txt
-   ```
+# Train, benchmark, calibrate & export artifacts
+.venv\Scripts\python.exe ml-service/training/train.py
 
-2. **Start the FastAPI Server**:
-   ```bash
-   uvicorn main:app --port 8000 --reload
-   ```
-   Interactive Swagger API docs will be live at: [http://localhost:8000/docs](http://localhost:8000/docs)
+# Start inference service
+.venv\Scripts\python.exe -m uvicorn main:app --port 8000 --app-dir ml-service
+```
 
----
-
-## 🧠 Integrated Avalanche Model
-
-The service loads `xgb_avalanche_final.json` automatically. It expects these
-features in this order: `temperature_C`, `dewpoint_C`, `precip_mm`,
-`snowfall_mm`, `snow_depth_mm`, `pressure_hPa`, `wind_speed`,
-`relative_humidity`, and `month`.
-
-The existing five-field sandbox request remains supported. Missing weather
-fields use documented defaults until live telemetry supplies them.
-
-## 🧠 Adding a Different Model
-
-1. **Train your model** on the 9 features in this exact order:
-   - `snow_depth` (cm)
-   - `slope_angle` (degrees)
-   - `wind_speed` (km/h)
-   - `temperature` (°C)
-   - `rainfall` (mm)
-
-2. **Export your trained model** using `joblib`:
-   ```python
-   import joblib
-
-   # After training your model:
-   joblib.dump(xgb_model, "model.joblib")
-   ```
-
-3. **Place `model.joblib` inside this `ml-service/` folder**:
-   Once placed here, `main.py` will automatically load it on startup and predict using your real weights!
+## Endpoints
+- `GET /health` — Model readiness & loaded feature count.
+- `GET /model-card` — Full verified CV/test metrics, dataset breakdown, and known limitations.
+- `POST /predict` — Accepts exact SI/Open-Meteo meteorological units (`wind` in `m/s`, `snowfall` & `snow_depth` in `cm`, `rain` in `mm`, `temp` in `°C`, `pressure` in `hPa`).
+- `POST /reload` — Hot-reload exported artifacts without restarting.

@@ -1,150 +1,200 @@
+/**
+ * HimVigil v2 — ML Microservice Client
+ * Sends exact SI/Open-Meteo units to FastAPI XGBoost v2 (http://127.0.0.1:8000).
+ * Falls back transparently to a physics-based baseline (clearly labeled
+ * `source: "offline-physics-fallback"`) when the Python service is offline.
+ */
+
 const axios = require('axios');
 
-const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:8000';
+const ML_SERVICE_URL = (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
-/**
- * Calls your brother's FastAPI XGBoost Service at POST /predict.
- * If the ML service is not yet running, it automatically uses the calibrated
- * physical shear-stress heuristic so development and the frontend never break.
- */
-async function predictRisk({
-  snow_depth,
-  slope_angle,
-  wind_speed,
-  temperature,
-  rainfall,
-  temperature_C,
-  dewpoint_C,
-  precip_mm,
-  snowfall_mm,
-  snow_depth_mm,
-  pressure_hPa,
-  relative_humidity,
-  month
-}) {
-  const payload = {
-    snow_depth: parseFloat(snow_depth),
-    slope_angle: parseFloat(slope_angle),
-    wind_speed: parseFloat(wind_speed),
-    temperature: parseFloat(temperature),
-    rainfall: parseFloat(rainfall),
-    temperature_C: parseFloat(temperature_C ?? temperature),
-    dewpoint_C: parseFloat(dewpoint_C ?? (temperature - 2)),
-    precip_mm: parseFloat(precip_mm ?? rainfall),
-    snowfall_mm: parseFloat(snowfall_mm ?? 0),
-    snow_depth_mm: parseFloat(snow_depth_mm ?? (snow_depth * 10)),
-    pressure_hPa: parseFloat(pressure_hPa ?? 700),
-    relative_humidity: parseFloat(relative_humidity ?? 70),
-    month: Number.isFinite(Number(month)) ? Number(month) : new Date().getMonth() + 1
+function classifyEaws(score, snowDepthCm, slopeAngle) {
+  if (snowDepthCm < 3 || slopeAngle <= 1) {
+    return { eawsLevel: 1, level: 'Low', color: '#2e9e44' };
+  }
+  if (score >= 82) return { eawsLevel: 5, level: 'Very High', color: '#7f1d1d' };
+  if (score >= 62) return { eawsLevel: 4, level: 'High', color: '#dc2626' };
+  if (score >= 42) return { eawsLevel: 3, level: 'Considerable', color: '#d97706' };
+  if (score >= 22) return { eawsLevel: 2, level: 'Moderate', color: '#ca8a04' };
+  return { eawsLevel: 1, level: 'Low', color: '#2e9e44' };
+}
+
+function offlinePhysicsFallback(p) {
+  const safe = (v, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb);
+  const slope = Math.min(90, Math.max(0, safe(p.slope_angle, 0)));
+  const elev = p.elevation_m != null && Number.isFinite(Number(p.elevation_m)) ? Number(p.elevation_m) : null;
+  const sd = Math.min(2000, Math.max(0, safe(p.snow_depth_cm, 0)));
+  const sf24 = Math.min(300, Math.max(0, safe(p.snowfall_24h_cm, 0)));
+  const sf72 = Math.min(900, Math.max(sf24, safe(p.snowfall_72h_cm, sf24 * 1.5)));
+  const w72 = Math.min(120, Math.max(0, safe(p.wind_72h_max_ms ?? p.wind_max_ms ?? p.wind_mean_ms, 0)));
+  const r24 = Math.min(1000, Math.max(0, safe(p.rain_24h_mm, 0)));
+  const tMean = Math.min(60, Math.max(-80, safe(p.temp_mean_c, 0)));
+  const tMax = Math.min(65, Math.max(tMean, safe(p.temp_max_c, tMean + 2)));
+
+  if (p.is_ocean || (elev !== null && elev <= 0) || slope <= 1) {
+    return {
+      score: 0,
+      rawProbability: 0,
+      calibratedProbability: 0,
+      terrainAdjustedProbability: 0,
+      terrainMultiplier: 0,
+      eawsLevel: 1,
+      level: 'Low',
+      color: '#5d7052',
+      problems: [],
+      shapDrivers: [],
+      topFactors: [],
+      terrainNote: p.is_ocean || (elev !== null && elev <= 0)
+        ? 'Marine / sea-level surface — avalanche physically impossible.'
+        : 'Flat terrain (≤ 1°) — insufficient shear stress.',
+      explanation: p.is_ocean || (elev !== null && elev <= 0)
+        ? 'Marine / sea-level surface: avalanche release is physically impossible.'
+        : `Flat terrain (${slope.toFixed(1)}°): insufficient gravitational shear for release.`,
+      source: 'offline-physics-fallback',
+      modelVersion: 'physics-baseline'
+    };
+  }
+
+  let tMult = 0.22;
+  if (slope >= 28 && slope <= 45) {
+    tMult = 1.22 - (Math.abs(slope - 38) / 10) * 0.18;
+  } else if (slope > 70) {
+    tMult = 0.20;
+  } else if (slope > 55) {
+    tMult = Math.max(0.32, 0.62 - (slope - 55) * 0.02);
+  } else if (slope > 45) {
+    tMult = Math.max(0.62, 1.04 - (slope - 45) * 0.04);
+  } else if (slope >= 20) {
+    tMult = 0.45 + (slope - 20) * 0.045;
+  }
+
+  const hasNoSnow = sd < 2 && sf24 < 2 && sf72 < 3;
+  const isHotSnowFree = tMean >= 15 && sd < 5 && sf24 < 1;
+  if (hasNoSnow || isHotSnowFree) {
+    return {
+      score: 0,
+      rawProbability: 0,
+      calibratedProbability: 0,
+      terrainAdjustedProbability: 0,
+      terrainMultiplier: Math.round(tMult * 100) / 100,
+      eawsLevel: 1,
+      level: 'Low',
+      color: '#5d7052',
+      problems: [],
+      shapDrivers: [],
+      topFactors: [],
+      terrainNote: `Slope ${slope.toFixed(1)}° (no active snowpack fuel).`,
+      explanation: isHotSnowFree
+        ? `Warm snow-free conditions (${tMean.toFixed(1)}°C, ${sd.toFixed(1)} cm snow): avalanche release is physically impossible.`
+        : `Bare ground / negligible snow cover (${sd.toFixed(1)} cm pack, ${sf24.toFixed(1)} cm/24h): no avalanche fuel present.`,
+      source: 'offline-physics-fallback',
+      modelVersion: 'physics-baseline'
+    };
+  }
+
+  const newSnowC = Math.min(1, sf72 / 55) * 0.34;
+  const windSlabIdx = Math.min(500, Math.pow(Math.max(0, w72 - 4), 2) * sf72 / 10);
+  const windC = Math.min(1, windSlabIdx / 180) * 0.24;
+  const depthC = Math.min(1, sd / 120) * 0.14;
+  const rosC = sd >= 5 ? Math.min(1, r24 / 25) * 0.16 : 0;
+  const warmC = Math.min(1, Math.max(0, (tMax + 1) / 8)) * 0.08;
+  const baseProb = Math.min(0.92, 0.04 + newSnowC + windC + depthC + rosC + warmC);
+  const finalProb = Math.min(0.99, Math.max(0.005, baseProb * tMult));
+  const score = Math.round(finalProb * 1000) / 10;
+  const danger = classifyEaws(score, Math.max(sd, sf24), slope);
+
+  const items = [
+    { feature: 'snowfall_72h_cm', name: '72h Storm Loading', value: Math.round(sf72 * 10) / 10, unit: 'cm', contrib: newSnowC },
+    { feature: 'wind_slab_idx', name: 'Wind-Slab Loading Index', value: Math.round(windSlabIdx * 10) / 10, unit: 'idx', contrib: windC },
+    { feature: 'snow_depth_cm', name: 'Total Snowpack Depth', value: Math.round(sd * 10) / 10, unit: 'cm', contrib: depthC },
+    { feature: 'rain_on_snow_idx', name: 'Rain-on-Snow Loading', value: Math.round(r24 * 10) / 10, unit: 'mm', contrib: rosC },
+    { feature: 'temp_max_c', name: 'Daily Max Temperature', value: Math.round(tMax * 10) / 10, unit: '°C', contrib: warmC }
+  ].sort((a, b) => b.contrib - a.contrib);
+  const sumC = items.reduce((s, x) => s + x.contrib, 0) || 1;
+  const drivers = items.map(x => ({
+    feature: x.feature,
+    name: x.name,
+    value: x.value,
+    unit: x.unit,
+    shap: Math.round(x.contrib * 4 * 1000) / 1000,
+    importance: Math.round((x.contrib / sumC) * 1000) / 1000,
+    direction: 'increases_risk'
+  }));
+
+  const problems = [];
+  if (sf24 >= 15 || sf72 >= 30) problems.push({ type: 'New Snow', severity: sf72 >= 45 ? 'elevated' : 'watch', summary: `${sf24.toFixed(1)} cm/24h (${sf72.toFixed(1)} cm/72h)` });
+  if (w72 >= 7 && (sf72 >= 5 || sd >= 20)) problems.push({ type: 'Wind Slab', severity: w72 >= 12 ? 'elevated' : 'watch', summary: `Peak 72h wind ${w72.toFixed(1)} m/s` });
+  if (sd >= 5 && r24 >= 5) problems.push({ type: 'Rain-on-Snow', severity: r24 >= 15 ? 'elevated' : 'watch', summary: `${r24.toFixed(1)} mm rain on snowpack` });
+  else if (tMax >= 2 && sd >= 15) problems.push({ type: 'Wet Snow', severity: tMax >= 6 ? 'elevated' : 'watch', summary: `Max temp ${tMax.toFixed(1)}°C` });
+
+  return {
+    score,
+    rawProbability: Math.round(baseProb * 1000) / 1000,
+    calibratedProbability: Math.round(baseProb * 1000) / 1000,
+    terrainAdjustedProbability: Math.round(finalProb * 1000) / 1000,
+    terrainMultiplier: Math.round(tMult * 100) / 100,
+    ...danger,
+    problems,
+    shapDrivers: drivers,
+    topFactors: drivers,
+    terrainNote: `Slope ${slope.toFixed(1)}° (physics baseline; FastAPI ML service offline).`,
+    explanation: `EAWS ${danger.eawsLevel} (${danger.level}) — physics baseline active because Python ML microservice is unreachable.`,
+    source: 'offline-physics-fallback',
+    modelVersion: 'physics-baseline'
   };
+}
 
+async function predictRisk(payload) {
   try {
-    // 1. Attempt to call live FastAPI service
-    const response = await axios.post(`${ML_SERVICE_URL}/predict`, payload, { timeout: 2500 });
-    return {
-      ...response.data,
-      source: 'live-fastapi-xgboost'
-    };
-  } catch (_error) {
-    // 2. Unblock the team with calibrated physical fallback
-    // Matches the Himalayan shear equilibrium model
-    // NOTE: no snowpack => no avalanche release, but score still varies 3-14
-    // with slope/wind/temp so every coordinate does NOT show a flat 4.5.
-    if (snow_depth < 5) {
-      const slopeF = (slope_angle >= 30 && slope_angle <= 45) ? 4.0 : (slope_angle > 45 ? 2.0 : 1.0);
-      const windF = Math.min(3.0, Math.max(0, (wind_speed - 5) * 0.15));
-      const tempF = temperature > 2 ? 1.5 : (temperature < -12 ? 1.0 : 0.5);
-      const rainF = rainfall > 0 ? Math.min(2.5, rainfall * 0.2) : 0;
-      const snowF = Math.max(0, snow_depth * 0.4);
-      const score = Math.round(Math.min(14, Math.max(3, 3 + slopeF + windF + tempF + rainF + snowF)) * 10) / 10;
-      return {
-        score,
-        level: 'Low',
-        topFactors: [
-          { name: 'Slope Angle Criticality', importance: 0.35 },
-          { name: 'Snow Load Ratio', importance: 0.25 },
-          { name: 'Wind Slab Potential', importance: 0.20 },
-          { name: 'Temperature Anomaly', importance: 0.10 },
-          { name: 'Rainfall Destabilization', importance: 0.10 }
-        ],
-        explanation: `Negligible avalanche hazard: Ground is clear of snowpack (${snow_depth}cm). Score ${score}/100 reflects terrain predisposition only (slope ${slope_angle}°).`,
-        source: 'heuristic-bridge'
-      };
-    }
-
-    const slopeScore = slope_angle >= 25 && slope_angle <= 45
-      ? Math.max(30, 95 - Math.abs(slope_angle - 38) * 4.5)
-      : 25;
-    const snowScore = Math.min(100, (snow_depth / 60) * 85);
-    const windScore = Math.min(100, (wind_speed / 40) * 85);
-    const tempScore = temperature > 0
-      ? Math.min(100, 50 + temperature * 6.5)
-      : Math.min(85, 45 + Math.abs(temperature + 8) * 3);
-    const rainScore = rainfall > 0 ? Math.min(100, 35 + rainfall * 2.5 + (snow_depth > 10 ? 20 : 0)) : 0;
-
-    const rawScore = (slopeScore * 0.28) + (snowScore * 0.32) + (windScore * 0.22) + (tempScore * 0.10) + (rainScore * 0.08);
-    const score = Math.min(99.0, Math.max(10.0, parseFloat(rawScore.toFixed(1))));
-    const level = score > 70 ? 'High' : score > 40 ? 'Moderate' : 'Low';
-
-    const contributions = [
-      { name: 'Snow Load Ratio', raw: snowScore * 0.32 },
-      { name: 'Slope Angle Criticality', raw: slopeScore * 0.28 },
-      { name: 'Wind Slab Potential', raw: windScore * 0.22 },
-      { name: 'Temperature Anomaly', raw: tempScore * 0.10 },
-      { name: 'Rainfall Destabilization', raw: Math.max(1, rainScore * 0.08) }
-    ];
-    const total = contributions.reduce((acc, c) => acc + c.raw, 0);
-    const topFactors = contributions
-      .map(c => ({
-        name: c.name,
-        importance: parseFloat((c.raw / total).toFixed(3))
-      }))
-      .sort((a, b) => b.importance - a.importance);
-
-    let explanation = '';
-    if (level === 'High') {
-      explanation = `Critical hazard alert: ${topFactors[0].name} (${(topFactors[0].importance * 100).toFixed(0)}%) is primary trigger. Slope angle at ${slope_angle}° falls in peak shear zone.`;
-    } else if (level === 'Moderate') {
-      explanation = `Moderate instability: ${topFactors[0].name} elevated. Caution advised along exposed chutes and leeward gullies.`;
-    } else {
-      explanation = `Stable snowpack conditions. Normal precautions advised for backcountry crossings.`;
-    }
-
-    return {
-      score,
-      level,
-      topFactors,
-      explanation,
-      source: 'heuristic-bridge'
-    };
+    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(ML_SERVICE_URL);
+    const res = await axios.post(`${ML_SERVICE_URL}/predict`, payload, {
+      timeout: isLocal ? 3500 : 8000,
+      ...(isLocal ? { proxy: false } : {})
+    });
+    return res.data;
+  } catch (_err) {
+    return offlinePhysicsFallback(payload);
   }
 }
 
-/**
- * Checks connectivity and model health with the FastAPI ML service.
- */
 async function getModelStatus() {
   try {
-    const res = await axios.get(`${ML_SERVICE_URL}/health`, { timeout: 2000 });
+    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(ML_SERVICE_URL);
+    const res = await axios.get(`${ML_SERVICE_URL}/health`, {
+      timeout: isLocal ? 2500 : 5000,
+      ...(isLocal ? { proxy: false } : {})
+    });
     return {
       connected: true,
-      service: res.data.service || 'FastAPI XGBoost ML Service',
-      modelFile: res.data.model_file || 'xgb_avalanche_final.json',
+      service: res.data.service,
+      version: res.data.version,
       modelLoaded: res.data.model_loaded === true,
-      modelType: res.data.model_type || 'xgb_booster',
-      featuresExpected: res.data.features_expected || [],
+      modelFamily: res.data.model_family,
+      featuresCount: res.data.features_count,
+      optimalThreshold: res.data.optimal_threshold,
       url: ML_SERVICE_URL
     };
-  } catch (_e) {
+  } catch (_err) {
     return {
       connected: false,
-      service: 'FastAPI Offline (Fallback Active)',
-      modelFile: 'xgb_avalanche_final.json',
+      service: 'Physics Fallback Active (Set ML_SERVICE_URL to connect FastAPI)',
+      version: 'physics-baseline',
       modelLoaded: false,
+      modelFamily: 'physics-baseline',
+      featuresCount: 0,
       url: ML_SERVICE_URL
     };
   }
 }
 
-module.exports = { predictRisk, getModelStatus };
+async function getModelCard() {
+  const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(ML_SERVICE_URL);
+  const res = await axios.get(`${ML_SERVICE_URL}/model-card`, {
+    timeout: isLocal ? 3000 : 6000,
+    ...(isLocal ? { proxy: false } : {})
+  });
+  return res.data;
+}
 
+module.exports = { predictRisk, getModelStatus, getModelCard, classifyEaws };

@@ -28,19 +28,20 @@ h1, h2, h3, h4, h5, h6 {
   z-index: 10;
   width: 100%;
   height: 100%;
+  background: #e7e0d3;
 }
 
 .leaflet-popup-content-wrapper {
   background: #fdfbf7 !important;
   border-radius: 1rem !important;
-  box-shadow: 0 12px 24px -4px rgba(44, 43, 41, 0.18) !important;
+  box-shadow: 0 12px 24px -4px rgba(38, 34, 28, 0.2) !important;
   border: 1px solid #e5dfd3 !important;
   color: #26221c !important;
 }
 
 .leaflet-popup-content {
-  margin: 14px 18px !important;
-  line-height: 1.5 !important;
+  margin: 12px 14px !important;
+  line-height: 1.45 !important;
 }
 
 .leaflet-popup-tip {
@@ -64,4 +65,13 @@ h1, h2, h3, h4, h5, h6 {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #957f66;
+}
+
+@keyframes ping-soft {
+  0% { transform: scale(0.95); opacity: 0.55; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
+.marker-pulse {
+  animation: ping-soft 2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }

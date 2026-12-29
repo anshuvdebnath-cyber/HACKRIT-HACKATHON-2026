@@ -1,365 +1,526 @@
 """
-Terra Watch - FastAPI ML Inference Service (Teammates A & B / Your Brother)
-Loads the trained XGBoost model and provides real-time avalanche risk scoring.
+HimVigil v2 — FastAPI Avalanche Risk & Explainability Microservice
+
+Serves:
+- POST /predict      : Calibrated release probability, EAWS 5-level danger scale,
+                       active avalanche problem types, and REAL signed TreeSHAP drivers.
+- GET  /health       : Service & model readiness telemetry.
+- GET  /model-card   : Full verified training metadata, CV benchmarks, limitations.
+- POST /reload       : Hot-reload artifacts from ml-service/artifacts/.
 """
 
+from __future__ import annotations
+
+import json
+import math
 import os
+import pathlib
 from typing import Any, Optional
+
+import numpy as np
 import uvicorn
+import xgboost as xgb
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-import joblib
-import numpy as np
+
+BASE_DIR = pathlib.Path(__file__).resolve().parent
+ARTIFACTS_DIR = BASE_DIR / "artifacts"
 
 app = FastAPI(
-    title="Terra Watch XGBoost Risk Service",
-    description="Microservice serving real-time avalanche risk scores from trained XGBoost model",
-    version="1.0.0"
+    title="HimVigil ML Inference Service",
+    description="Calibrated XGBoost v2 avalanche hazard scoring with real TreeSHAP explainability",
+    version="2.0.0",
 )
 
-# Enable CORS for local cross-origin calls
+# Strict local CORS (no wildcard origin paired with allow_credentials=True)
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5000,http://127.0.0.1:5000",
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
-# 1. Request schema supports the existing five-field sandbox and the trained
-#    model's nine weather features.
+
 class PredictRequest(BaseModel):
-    snow_depth: float = Field(default=40.0, description="Snowpack depth in centimeters (legacy input)", ge=0, le=5000)
-    slope_angle: float = Field(default=38.0, description="Terrain slope inclination in degrees", ge=0, le=90)
-    wind_speed: float = Field(default=20.0, description="Wind speed in km/h", ge=0, le=500)
-    temperature: float = Field(default=-3.0, description="Surface temperature in Celsius", ge=-100, le=80)
-    rainfall: float = Field(default=0.0, description="24h liquid rainfall in mm", ge=0, le=2000)
-    temperature_C: Optional[float] = Field(default=None, ge=-120, le=100)
-    dewpoint_C: Optional[float] = Field(default=None, ge=-120, le=100)
-    precip_mm: Optional[float] = Field(default=None, ge=0, le=2000)
-    snowfall_mm: Optional[float] = Field(default=None, ge=0, le=2000)
-    snow_depth_mm: Optional[float] = Field(default=None, ge=0, le=100000)
-    pressure_hPa: Optional[float] = Field(default=None, ge=200, le=1200)
-    relative_humidity: Optional[float] = Field(default=None, ge=0, le=100)
-    month: Optional[int] = Field(default=None, ge=1, le=12)
+    # Core live meteorological inputs (EXACT Open-Meteo / ERA5-Land units)
+    temp_mean_c: float = Field(default=-4.0, ge=-80, le=60)
+    temp_max_c: Optional[float] = Field(default=None, ge=-80, le=65)
+    temp_min_c: Optional[float] = Field(default=None, ge=-90, le=55)
+    temp_trend_72h_c: Optional[float] = Field(default=0.0, ge=-40, le=40)
+    dewpoint_c: Optional[float] = Field(default=None, ge=-90, le=55)
+    rh_pct: Optional[float] = Field(default=70.0, ge=0, le=100)
+    pressure_hpa: Optional[float] = Field(default=680.0, ge=250, le=1100)
 
-FEATURE_NAMES = [
-    "temperature_C",
-    "dewpoint_C",
-    "precip_mm",
-    "snowfall_mm",
-    "snow_depth_mm",
-    "pressure_hPa",
-    "wind_speed",
-    "relative_humidity",
-    "month"
-]
+    snowfall_24h_cm: float = Field(default=0.0, ge=0, le=300)
+    snowfall_48h_cm: Optional[float] = Field(default=None, ge=0, le=600)
+    snowfall_72h_cm: Optional[float] = Field(default=None, ge=0, le=900)
+    snowfall_7d_cm: Optional[float] = Field(default=None, ge=0, le=1500)
 
-FEATURE_DESCRIPTIONS = {
-    "temperature_C": "Air Temperature",
-    "dewpoint_C": "Dew Point",
-    "precip_mm": "Precipitation Rate",
-    "snowfall_mm": "Fresh Snowfall",
-    "snow_depth_mm": "Snowpack Depth",
-    "pressure_hPa": "Atmospheric Pressure",
-    "wind_speed": "Ridge Wind Speed",
-    "relative_humidity": "Relative Humidity",
-    "month": "Seasonal Vulnerability"
-}
+    rain_24h_mm: float = Field(default=0.0, ge=0, le=1000)
+    rain_72h_mm: Optional[float] = Field(default=None, ge=0, le=2000)
 
-# 2. Dynamic Model Loader supporting joblib, pkl, pickle, and native XGBoost json/ubj
-MODEL_CANDIDATE_NAMES = [
-    "xgb_avalanche_final.json",
-    "training-data/training/json/xgb_avalanche_final.json",
-    "training-data/xgb_avalanche_final.json",
-    "training-data/training/pickle file/xgb_avalanche_final.pkl",
-    "model.joblib",
-    "model.pkl",
-    "model.pickle",
-    "model.json",
-    "model.ubj",
-    "model.bin"
-]
+    snow_depth_cm: float = Field(default=0.0, ge=0, le=2000)
+    snow_depth_chg_72h_cm: Optional[float] = Field(default=0.0, ge=-500, le=500)
 
-MODEL_FEATURE_DEFAULTS = {
-    "temperature_C": -3.0,
-    "dewpoint_C": -5.0,
-    "precip_mm": 0.0,
-    "snowfall_mm": 0.0,
-    "snow_depth_mm": 400.0,
-    "pressure_hPa": 700.0,
-    "wind_speed": 20.0,
-    "relative_humidity": 70.0,
-    "month": 1
-}
+    wind_mean_ms: float = Field(default=3.0, ge=0, le=100)
+    wind_max_ms: Optional[float] = Field(default=None, ge=0, le=120)
+    wind_gust_ms: Optional[float] = Field(default=None, ge=0, le=150)
+    wind_72h_max_ms: Optional[float] = Field(default=None, ge=0, le=120)
+    wind_direction_deg: Optional[float] = Field(default=None, ge=0, le=360)
 
-model: Optional[Any] = None
-model_type: str = "none"
-model_file_loaded: Optional[str] = None
+    # Terrain parameters (applied physically post-ML, NOT falsely claimed as ML features)
+    slope_angle: float = Field(default=32.0, ge=0, le=90)
+    aspect_deg: Optional[float] = Field(default=None, ge=0, le=360)
+    elevation_m: Optional[float] = Field(default=None, ge=-500, le=9000)
+    forest_fraction: Optional[float] = Field(default=None, ge=0, le=1)
+    is_ocean: bool = Field(default=False)
 
-def load_ml_model() -> bool:
-    global model, model_type, model_file_loaded
-    dir_path = os.path.dirname(os.path.abspath(__file__))
-    cwd_path = os.getcwd()
-    
-    search_dirs = [dir_path, cwd_path, os.path.join(cwd_path, "ml-service")]
-    
-    for base in search_dirs:
-        for fname in MODEL_CANDIDATE_NAMES:
-            candidate_path = os.path.normpath(os.path.join(base, fname))
-            if os.path.exists(candidate_path):
-                try:
-                    if candidate_path.endswith((".json", ".ubj", ".bin")):
-                        import xgboost as xgb
-                        booster = xgb.Booster()
-                        booster.load_model(candidate_path)
-                        model = booster
-                        model_type = "xgb_booster"
-                    else:
-                        model = joblib.load(candidate_path)
-                        model_type = "scikit_or_xgb_sklearn"
-                    
-                    model_file_loaded = fname
-                    print(f"[OK] Successfully loaded trained ML model from {candidate_path} (type: {model_type})")
-                    return True
-                except Exception as e:
-                    print(f"[WARN] Failed to load {candidate_path}: {e}")
-    
-    model = None
-    model_type = "none"
-    model_file_loaded = None
-    return False
+    month: int = Field(default=2, ge=1, le=12)
 
-# Initial load attempt on startup
-load_ml_model()
+
+# Global artifact state
+booster: Optional[xgb.Booster] = None
+schema: dict[str, Any] = {}
+calibrator: dict[str, Any] = {}
+model_card: dict[str, Any] = {}
+
+
+def load_artifacts() -> bool:
+    global booster, schema, calibrator, model_card
+    model_path = ARTIFACTS_DIR / "model.json"
+    schema_path = ARTIFACTS_DIR / "feature_schema.json"
+    cal_path = ARTIFACTS_DIR / "calibrator.json"
+    card_path = ARTIFACTS_DIR / "model_card.json"
+
+    if not (model_path.exists() and schema_path.exists()):
+        booster = None
+        return False
+
+    try:
+        b = xgb.Booster()
+        b.load_model(str(model_path))
+        booster = b
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        calibrator = json.loads(cal_path.read_text(encoding="utf-8")) if cal_path.exists() else {}
+        model_card = json.loads(card_path.read_text(encoding="utf-8")) if card_path.exists() else {}
+        print(f"[OK] Loaded HimVigil model artifacts from {ARTIFACTS_DIR} (v{schema.get('version', '?')})")
+        return True
+    except Exception as exc:
+        print(f"[ERR] Failed to load model artifacts: {exc}")
+        booster = None
+        return False
+
+
+load_artifacts()
+
+
+def apply_calibration(raw_prob: float) -> float:
+    """Apply pure-JSON isotonic knot curve via linear interpolation."""
+    x_pts = calibrator.get("x_thresholds")
+    y_pts = calibrator.get("y_thresholds")
+    if not x_pts or not y_pts or len(x_pts) != len(y_pts):
+        return float(np.clip(raw_prob, 0.0, 1.0))
+    return float(np.clip(np.interp(raw_prob, x_pts, y_pts), 0.005, 0.99))
+
+
+def compute_leeward_alignment(aspect_deg: Optional[float], wind_dir_deg: Optional[float]) -> Optional[float]:
+    """
+    Returns cosine alignment in [-1, 1] measuring whether slope faces LEEWARD of wind.
+    +1.0 = exact leeward deposition trap (wind coming from opposite direction).
+    -1.0 = exact windward scoured face.
+    """
+    if aspect_deg is None or wind_dir_deg is None:
+        return None
+    # Wind direction is meteorological "coming FROM". Leeward aspect = (wind_dir + 180) mod 360.
+    leeward_deg = (wind_dir_deg + 180.0) % 360.0
+    diff_rad = math.radians(aspect_deg - leeward_deg)
+    return float(math.cos(diff_rad))
+
+
+def terrain_multiplier(
+    slope_angle: float,
+    aspect_deg: Optional[float],
+    wind_dir_deg: Optional[float],
+    wind_max_ms: float,
+    forest_fraction: Optional[float] = None,
+) -> tuple[float, str, Optional[float]]:
+    """
+    Physically grounded terrain weighting derived from classical avalanche mechanics
+    (McClung & Schaerer / SLF starting-zone thresholds):
+      - < 20 deg: negligible slab shear potential
+      - 20-27 deg: rare release except extreme wet/slush
+      - 28-30 deg: lower transition threshold
+      - 30-45 deg: prime slab avalanche release band (peak ~38 deg)
+      - > 48 deg: frequent loose sluffs prevent thick cohesive slab buildup
+    """
+    lee_align = compute_leeward_alignment(aspect_deg, wind_dir_deg)
+
+    if slope_angle <= 1.0:
+        return 0.0, "Flat / horizontal terrain — insufficient gravitational shear stress for avalanche release.", lee_align
+    if slope_angle < 20.0:
+        mult = 0.22
+        note = f"Gentle slope ({slope_angle:.1f}°): below primary slab shear threshold (~28°–30°)."
+    elif slope_angle < 28.0:
+        mult = 0.45 + (slope_angle - 20.0) * 0.045
+        note = f"Moderate incline ({slope_angle:.1f}°): isolated wet or triggered releases possible."
+    elif slope_angle <= 45.0:
+        # Smooth bell centered at 38 deg peaking at ~1.22
+        dist = abs(slope_angle - 38.0)
+        mult = 1.22 - (dist / 10.0) * 0.18
+        note = f"Prime starting-zone incline ({slope_angle:.1f}°): inside critical 30°–45° slab band."
+    elif slope_angle <= 55.0:
+        mult = max(0.62, 1.04 - (slope_angle - 45.0) * 0.04)
+        note = f"Very steep face ({slope_angle:.1f}°): frequent sluffing limits deep slab retention."
+    elif slope_angle <= 70.0:
+        mult = max(0.32, 0.62 - (slope_angle - 55.0) * 0.02)
+        note = f"Extreme wall ({slope_angle:.1f}°): snow sluffs continuously; deep cohesive slabs rare."
+    else:
+        mult = 0.20
+        note = f"Near-vertical cliff ({slope_angle:.1f}°): slab accumulation physically minimal."
+
+    # Wind-aspect leeward deposition modifier (only when strong transport wind >= 6 m/s)
+    if lee_align is not None and wind_max_ms >= 6.0:
+        if lee_align >= 0.4:
+            mult *= 1.12
+            note += " Leeward aspect favors active wind-slab loading."
+        elif lee_align <= -0.4:
+            mult *= 0.90
+            note += " Windward aspect tends to be wind-scoured."
+
+    # Forest anchor damping when forest canopy fraction is known
+    if forest_fraction is not None and forest_fraction > 0.2:
+        mult *= max(0.55, 1.0 - 0.45 * forest_fraction)
+
+    return float(mult), note, lee_align
+
+
+def classify_eaws(score_0_100: float, snow_depth_cm: float, slope_angle: float) -> dict[str, Any]:
+    """
+    Map 0-100 calibrated hazard index onto the internationally recognized
+    EAWS 5-Level Avalanche Danger Scale (also aligned with DGRE advisory tiers).
+    """
+    if snow_depth_cm < 3.0 or slope_angle <= 1.0:
+        return {"eawsLevel": 1, "level": "Low", "color": "#2e9e44"}
+    if score_0_100 >= 82.0:
+        return {"eawsLevel": 5, "level": "Very High", "color": "#7f1d1d"}
+    if score_0_100 >= 62.0:
+        return {"eawsLevel": 4, "level": "High", "color": "#dc2626"}
+    if score_0_100 >= 42.0:
+        return {"eawsLevel": 3, "level": "Considerable", "color": "#d97706"}
+    if score_0_100 >= 22.0:
+        return {"eawsLevel": 2, "level": "Moderate", "color": "#ca8a04"}
+    return {"eawsLevel": 1, "level": "Low", "color": "#2e9e44"}
+
+
+def detect_avalanche_problems(f: dict[str, float], slope_angle: float) -> list[dict[str, str]]:
+    """Rule-based diagnostic tags mirroring EAWS standard avalanche problem categories."""
+    if f["snow_depth_cm"] < 5.0 or slope_angle < 20.0:
+        return []
+    problems: list[dict[str, str]] = []
+    if f["snowfall_24h_cm"] >= 15.0 or f["snowfall_72h_cm"] >= 30.0:
+        problems.append({
+            "type": "New Snow",
+            "severity": "elevated" if f["snowfall_72h_cm"] >= 45.0 else "watch",
+            "summary": f"{f['snowfall_24h_cm']:.1f} cm / 24h ({f['snowfall_72h_cm']:.1f} cm / 72h) storm loading on snowpack.",
+        })
+    if f["wind_72h_max_ms"] >= 7.0 and (f["snowfall_72h_cm"] >= 5.0 or f["snow_depth_cm"] >= 20.0):
+        problems.append({
+            "type": "Wind Slab",
+            "severity": "elevated" if f["wind_72h_max_ms"] >= 12.0 else "watch",
+            "summary": f"72h peak wind {f['wind_72h_max_ms']:.1f} m/s ({f['wind_72h_max_ms']*3.6:.0f} km/h) drives snow transport onto lee slopes.",
+        })
+    if f["rain_on_snow_idx"] >= 5.0:
+        problems.append({
+            "type": "Rain-on-Snow",
+            "severity": "elevated" if f["rain_on_snow_idx"] >= 15.0 else "watch",
+            "summary": f"{f['rain_on_snow_idx']:.1f} mm liquid rain infiltrating active snowpack weakens shear bonds.",
+        })
+    elif f["temp_max_c"] >= 2.0 and f["snow_depth_cm"] >= 15.0:
+        problems.append({
+            "type": "Wet Snow",
+            "severity": "elevated" if f["temp_max_c"] >= 6.0 else "watch",
+            "summary": f"Peak temperature {f['temp_max_c']:.1f}°C promotes surface melting and loss of slab cohesion.",
+        })
+    if f["temp_min_c"] <= -12.0 and f["snowfall_7d_cm"] <= 10.0 and f["snow_depth_cm"] >= 20.0:
+        problems.append({
+            "type": "Persistent Weak Layer",
+            "severity": "watch",
+            "summary": "Cold, shallow/dry period favors faceting and depth-hoar formation beneath future storm slabs.",
+        })
+    return problems
+
+
+def build_feature_dict(req: PredictRequest) -> dict[str, float]:
+    t_mean = float(req.temp_mean_c)
+    t_max = float(req.temp_max_c if req.temp_max_c is not None else t_mean + 3.0)
+    t_min = float(req.temp_min_c if req.temp_min_c is not None else t_mean - 3.5)
+    t_max = max(t_max, t_mean)
+    t_min = min(t_min, t_mean)
+    t_swing = max(0.0, t_max - t_min)
+
+    dew = float(req.dewpoint_c if req.dewpoint_c is not None else t_mean - 3.0)
+    dew = min(dew, t_mean)  # physical clamp: dewpoint cannot exceed air temperature
+
+    sf24 = float(max(0.0, req.snowfall_24h_cm))
+    sf48 = float(req.snowfall_48h_cm if req.snowfall_48h_cm is not None else sf24 * 1.45)
+    sf72 = float(req.snowfall_72h_cm if req.snowfall_72h_cm is not None else sf48 * 1.25)
+    sf7d = float(req.snowfall_7d_cm if req.snowfall_7d_cm is not None else sf72 * 1.4)
+    # Enforce monotonic cumulative snowfall
+    sf48 = max(sf48, sf24)
+    sf72 = max(sf72, sf48)
+    sf7d = max(sf7d, sf72)
+
+    r24 = float(max(0.0, req.rain_24h_mm))
+    r72 = float(max(r24, req.rain_72h_mm if req.rain_72h_mm is not None else r24))
+
+    sd = float(max(0.0, req.snow_depth_cm))
+    w_mean = float(max(0.0, req.wind_mean_ms))
+    w_max = float(max(w_mean, req.wind_max_ms if req.wind_max_ms is not None else w_mean * 1.45))
+    w_gust = float(max(w_max, req.wind_gust_ms if req.wind_gust_ms is not None else w_max * 1.35))
+    w_72_max = float(max(w_max, req.wind_72h_max_ms if req.wind_72h_max_ms is not None else w_max))
+
+    excess_wind = max(0.0, w_72_max - 4.0)
+    wind_slab_idx = min(500.0, (excess_wind ** 2) * sf72 / 10.0)
+    freeze_thaw = 1.0 if (t_max > 0.0 and t_min < -1.0) else 0.0
+    rain_on_snow = r24 if sd >= 5.0 else 0.0
+
+    m = int(np.clip(req.month, 1, 12))
+    return {
+        "temp_mean_c": t_mean,
+        "temp_max_c": t_max,
+        "temp_min_c": t_min,
+        "temp_swing_c": t_swing,
+        "temp_trend_72h_c": float(req.temp_trend_72h_c or 0.0),
+        "dewpoint_c": dew,
+        "rh_pct": float(np.clip(req.rh_pct if req.rh_pct is not None else 70.0, 0.0, 100.0)),
+        "pressure_hpa": float(np.clip(req.pressure_hpa if req.pressure_hpa is not None else 680.0, 250.0, 1100.0)),
+        "snowfall_24h_cm": sf24,
+        "snowfall_48h_cm": sf48,
+        "snowfall_72h_cm": sf72,
+        "snowfall_7d_cm": sf7d,
+        "rain_24h_mm": r24,
+        "rain_72h_mm": r72,
+        "snow_depth_cm": sd,
+        "snow_depth_chg_72h_cm": float(req.snow_depth_chg_72h_cm or 0.0),
+        "wind_mean_ms": w_mean,
+        "wind_max_ms": w_max,
+        "wind_gust_ms": w_gust,
+        "wind_72h_max_ms": w_72_max,
+        "freeze_thaw_flag": freeze_thaw,
+        "rain_on_snow_idx": rain_on_snow,
+        "wind_slab_idx": wind_slab_idx,
+        "month_sin": math.sin(2.0 * math.pi * m / 12.0),
+        "month_cos": math.cos(2.0 * math.pi * m / 12.0),
+    }
+
+
+def physics_fallback_prob(f: dict[str, float]) -> float:
+    """Transparent physics-based baseline used ONLY if model artifacts are missing."""
+    if f["snow_depth_cm"] < 3.0:
+        return 0.01
+    new_snow = min(1.0, f["snowfall_72h_cm"] / 55.0)
+    wind_load = min(1.0, f["wind_slab_idx"] / 180.0)
+    depth_f = min(1.0, f["snow_depth_cm"] / 120.0)
+    ros = min(1.0, f["rain_on_snow_idx"] / 25.0)
+    warm = min(1.0, max(0.0, (f["temp_max_c"] + 1.0) / 8.0))
+    return float(np.clip(0.04 + 0.34 * new_snow + 0.24 * wind_load + 0.14 * depth_f + 0.16 * ros + 0.08 * warm, 0.01, 0.92))
+
 
 @app.get("/health")
-def health():
-    if model is None:
-        load_ml_model()
-        
+def health() -> dict[str, Any]:
+    if booster is None:
+        load_artifacts()
     return {
         "status": "online",
-        "service": "FastAPI XGBoost ML Service",
-        "model_loaded": model is not None,
-        "model_file": model_file_loaded,
-        "model_type": model_type,
-        "features_expected": FEATURE_NAMES
+        "service": "HimVigil ML Inference Service",
+        "version": schema.get("version", "2.0.0"),
+        "model_loaded": booster is not None,
+        "model_family": model_card.get("model_family", "none"),
+        "features_count": len(schema.get("features", [])),
+        "features_expected": schema.get("features", []),
+        "optimal_threshold": schema.get("optimal_threshold"),
     }
+
+
+@app.get("/model-card")
+def get_model_card() -> dict[str, Any]:
+    if not model_card:
+        raise HTTPException(status_code=404, detail="Model card not found; run training pipeline first.")
+    return model_card
+
 
 @app.post("/reload")
-def reload_model():
-    success = load_ml_model()
-    return {
-        "reloaded": success,
-        "model_loaded": model is not None,
-        "model_file": model_file_loaded
-    }
+def reload_model() -> dict[str, Any]:
+    ok = load_artifacts()
+    return {"reloaded": ok, "model_loaded": booster is not None, "version": schema.get("version")}
 
-def build_model_features(data: PredictRequest) -> list[float]:
-    """Build the exact feature order used during avalanche model training with physical clipping."""
-    temp = data.temperature_C if data.temperature_C is not None else data.temperature
-    dew = data.dewpoint_C if data.dewpoint_C is not None else (temp - 2.0)
-    precip = data.precip_mm if data.precip_mm is not None else data.rainfall
-    snowfall = data.snowfall_mm if data.snowfall_mm is not None else 0.0
-    snow_depth_mm = data.snow_depth_mm if data.snow_depth_mm is not None else (data.snow_depth * 10.0)
-    pressure = data.pressure_hPa if data.pressure_hPa is not None else MODEL_FEATURE_DEFAULTS["pressure_hPa"]
-    wind = data.wind_speed if data.wind_speed is not None else MODEL_FEATURE_DEFAULTS["wind_speed"]
-    rh = data.relative_humidity if data.relative_humidity is not None else MODEL_FEATURE_DEFAULTS["relative_humidity"]
-    month = data.month if data.month is not None else MODEL_FEATURE_DEFAULTS["month"]
-
-    values = {
-        "temperature_C": float(np.clip(temp, -90.0, 60.0)),
-        "dewpoint_C": float(np.clip(dew, -95.0, 55.0)),
-        "precip_mm": float(np.clip(precip, 0.0, 2000.0)),
-        "snowfall_mm": float(np.clip(snowfall, 0.0, 2000.0)),
-        "snow_depth_mm": float(np.clip(snow_depth_mm, 0.0, 50000.0)),
-        "pressure_hPa": float(np.clip(pressure, 250.0, 1150.0)),
-        "wind_speed": float(np.clip(wind, 0.0, 400.0)),
-        "relative_humidity": float(np.clip(rh, 0.0, 100.0)),
-        "month": int(np.clip(month, 1, 12))
-    }
-    return [float(values[name]) for name in FEATURE_NAMES]
 
 @app.post("/predict")
-def predict(data: PredictRequest):
-    global model
-    if model is None:
-        load_ml_model()
+def predict(req: PredictRequest) -> dict[str, Any]:
+    if req.is_ocean:
+        return {
+            "score": 0.0,
+            "rawProbability": 0.0,
+            "calibratedProbability": 0.0,
+            "terrainMultiplier": 0.0,
+            "eawsLevel": 1,
+            "level": "Low",
+            "color": "#2e9e44",
+            "problems": [],
+            "shapDrivers": [],
+            "topFactors": [],
+            "leewardAlignment": None,
+            "terrainNote": "Open ocean / marine surface: avalanche release is physically impossible.",
+            "explanation": "Non-applicable hazard: marine surface (elevation ≤ 0 m).",
+            "source": "marine-physics-guard",
+            "modelVersion": schema.get("version", "2.0.0"),
+        }
 
-    feature_values = build_model_features(data)
-    features = np.array([feature_values], dtype=np.float32)
+    f = build_feature_dict(req)
+    t_mult, terrain_note, lee_align = terrain_multiplier(
+        req.slope_angle, req.aspect_deg, req.wind_direction_deg, f["wind_max_ms"], req.forest_fraction
+    )
+    problems = detect_avalanche_problems(f, req.slope_angle)
 
-    if model is not None:
-        try:
-            raw_prediction = 0.05
-            
-            # Check if native xgb.Booster
-            if model_type == "xgb_booster":
-                import xgboost as xgb
-                dmatrix = xgb.DMatrix(features, feature_names=FEATURE_NAMES)
-                raw_pred = model.predict(dmatrix)
-                raw_prediction = float(raw_pred[0])
-                
-                # Extract per-sample TreeSHAP attribution (magnitude of Shapley impact)
-                try:
-                    contribs = model.predict(dmatrix, pred_contribs=True)[0][:len(FEATURE_NAMES)]
-                    abs_c = np.abs(contribs)
-                    if abs_c.sum() > 0:
-                        local_w = abs_c / abs_c.sum()
-                    else:
-                        local_w = np.ones(len(FEATURE_NAMES)) / len(FEATURE_NAMES)
-                except Exception:
-                    local_w = np.ones(len(FEATURE_NAMES)) / len(FEATURE_NAMES)
-                
-                # Global gain importances
-                try:
-                    gain_scores = model.get_score(importance_type='gain')
-                    total_gain = sum(gain_scores.values()) or 1.0
-                    global_w = np.array([gain_scores.get(k, 0.0) / total_gain for k in FEATURE_NAMES])
-                except Exception:
-                    global_w = np.ones(len(FEATURE_NAMES)) / len(FEATURE_NAMES)
-                
-                # Blend local TreeSHAP with global gain
-                blended = 0.70 * local_w + 0.30 * global_w
-                importances = [float(x) for x in (blended / (blended.sum() or 1.0))]
+    shap_drivers: list[dict[str, Any]] = []
+    base_value = 0.0
+    source = "physics-fallback"
 
-            elif hasattr(model, "predict_proba"):
-                proba = model.predict_proba(features)
-                raw_prediction = float(proba[0][1] if proba.shape[1] > 1 else proba[0][0])
-                if hasattr(model, "feature_importances_"):
-                    importances = [float(x) for x in getattr(model, "feature_importances_")]
-                else:
-                    importances = [1.0 / len(FEATURE_NAMES)] * len(FEATURE_NAMES)
-            else:
-                raw_prediction = float(model.predict(features)[0])
-                importances = [1.0 / len(FEATURE_NAMES)] * len(FEATURE_NAMES)
+    if booster is not None and schema.get("features"):
+        feat_names: list[str] = schema["features"]
+        labels: dict[str, str] = schema.get("labels", {})
+        units: dict[str, str] = schema.get("units", {})
+        vec = np.array([[f.get(name, 0.0) for name in feat_names]], dtype=np.float32)
+        dmat = xgb.DMatrix(vec, feature_names=feat_names)
 
-            # Terrain & Physics Synthesis:
-            # 1. If slope angle is flat / horizontal (<= 0 deg) e.g. ocean or water surface:
-            if data.slope_angle <= 0.0:
-                score = 0.0
-            else:
-                # Terrain baseline calculation (produces original predicted 30s-60s in steep mountain terrain)
-                slope_score = max(20.0, 95.0 - abs(data.slope_angle - 38.0) * 4.5) if (25 <= data.slope_angle <= 45) else 25.0
-                snow_score = min(100.0, (data.snow_depth / 60.0) * 85.0)
-                wind_score = min(100.0, (data.wind_speed / 40.0) * 85.0)
-                temp_score = min(100.0, 50.0 + data.temperature * 6.5) if data.temperature > 0 else min(85.0, 45.0 + abs(data.temperature + 8.0) * 3.0)
-                rain_score = min(100.0, 35.0 + data.rainfall * 2.5) if data.rainfall > 0 else 0.0
-                raw_terrain = (slope_score * 0.28) + (snow_score * 0.32) + (wind_score * 0.22) + (temp_score * 0.10) + (rain_score * 0.08)
+        raw_prob = float(np.clip(booster.predict(dmat)[0], 0.0, 1.0))
+        cal_prob = apply_calibration(raw_prob)
+        source = "xgboost-v2-calibrated"
 
-                if data.snow_depth >= 5.0:
-                    base_score = 10.0 + (raw_prediction ** 0.5) * 110.0
-                    slope_mult = 1.15 if (32.0 <= data.slope_angle <= 45.0) else (1.0 if (26.0 <= data.slope_angle <= 50.0) else 0.82)
-                    wind_slab_bonus = min(18.0, max(0.0, (data.wind_speed - 40.0) * 0.12)) if (data.snow_depth >= 15.0 and data.slope_angle >= 20.0) else 0.0
-                    score = round(float(np.clip((base_score * slope_mult) + wind_slab_bonus, 8.0, 99.0)), 1)
-                else:
-                    # Ground snowpack is negligible or bare ground (< 5cm):
-                    # An avalanche physically cannot release without snowpack fuel.
-                    slope_f = 4.0 if 30 <= data.slope_angle <= 45 else (2.0 if data.slope_angle > 45 else 1.0)
-                    wind_f = min(3.0, max(0.0, (data.wind_speed - 5) * 0.15))
-                    temp_f = 1.5 if data.temperature > 2 else (1.0 if data.temperature < -12 else 0.5)
-                    rain_f = min(2.5, data.rainfall * 0.2) if data.rainfall > 0 else 0.0
-                    snow_f = max(0.0, data.snow_depth * 0.4)
-                    score = round(min(14.0, max(3.0, 3.0 + slope_f + wind_f + temp_f + rain_f + snow_f)), 1)
+        # REAL signed TreeSHAP log-odds contributions from XGBoost (never distorted!)
+        contribs = booster.predict(dmat, pred_contribs=True)[0]
+        feat_contribs = contribs[: len(feat_names)]
+        base_value = float(contribs[len(feat_names)])
+        total_abs = float(np.sum(np.abs(feat_contribs))) or 1.0
 
-        except Exception as err:
-            raise HTTPException(status_code=500, detail=f"Model inference failed: {str(err)}")
+        for idx, name in enumerate(feat_names):
+            sv = float(feat_contribs[idx])
+            shap_drivers.append({
+                "feature": name,
+                "name": labels.get(name, name),
+                "value": round(float(f.get(name, 0.0)), 2),
+                "unit": units.get(name, ""),
+                "shap": round(sv, 4),
+                "importance": round(abs(sv) / total_abs, 4),
+                "direction": "increases_risk" if sv >= 0 else "decreases_risk",
+            })
+        shap_drivers.sort(key=lambda d: abs(d["shap"]), reverse=True)
     else:
-        # Calibrated fallback if model file is missing
-        if data.snow_depth < 5.0:
-            slope_f = 4.0 if 30 <= data.slope_angle <= 45 else (2.0 if data.slope_angle > 45 else 1.0)
-            wind_f = min(3.0, max(0.0, (data.wind_speed - 5) * 0.15))
-            temp_f = 1.5 if data.temperature > 2 else (1.0 if data.temperature < -12 else 0.5)
-            rain_f = min(2.5, data.rainfall * 0.2) if data.rainfall > 0 else 0.0
-            snow_f = max(0.0, data.snow_depth * 0.4)
-            score = round(min(14.0, max(3.0, 3 + slope_f + wind_f + temp_f + rain_f + snow_f)), 1)
-            importances = [0.0] * len(FEATURE_NAMES)
-            importances[4] = 0.40
-            importances[6] = 0.20
-            importances[0] = 0.20
-            importances[2] = 0.20
+        raw_prob = physics_fallback_prob(f)
+        cal_prob = raw_prob
+
+    # Hard physical snowpack & climate boundary guards (zero false alarms on dry/hot/flat/sea locations!):
+    has_no_snow = f["snow_depth_cm"] < 2.0 and f["snowfall_24h_cm"] < 2.0 and f["snowfall_72h_cm"] < 3.0
+    is_hot_snowfree = f["temp_mean_c"] >= 15.0 and f["snow_depth_cm"] < 5.0 and f["snowfall_24h_cm"] < 1.0
+
+    if req.elevation_m is not None and req.elevation_m <= 0.0:
+        final_prob = 0.0
+        score = 0.0
+        problems = []
+        shap_drivers = []
+        explanation = "Sea-level or below-datum surface (elevation ≤ 0 m): avalanche hazard is non-applicable."
+        source = "sea-level-physics-guard"
+    elif req.slope_angle <= 1.0:
+        final_prob = 0.0
+        score = 0.0
+        problems = []
+        shap_drivers = []
+        explanation = f"Flat terrain ({req.slope_angle:.1f}°): gravitational shear stress is insufficient for avalanche release."
+    elif has_no_snow or is_hot_snowfree:
+        final_prob = 0.0
+        score = 0.0
+        problems = []
+        shap_drivers = []
+        if is_hot_snowfree:
+            explanation = (
+                f"No active snowpack in warm conditions ({f['temp_mean_c']:.1f}°C, {f['snow_depth_cm']:.1f} cm snow). "
+                f"Avalanche release is physically impossible."
+            )
         else:
-            slope_score = max(20.0, 95.0 - abs(data.slope_angle - 38.0) * 4.5) if (25 <= data.slope_angle <= 45) else 25.0
-            snow_score = min(100.0, (data.snow_depth / 60.0) * 85.0)
-            wind_score = min(100.0, (data.wind_speed / 40.0) * 85.0)
-            temp_score = min(100.0, 50.0 + data.temperature * 6.5) if data.temperature > 0 else min(85.0, 45.0 + abs(data.temperature + 8.0) * 3.0)
-            rain_score = min(100.0, 35.0 + data.rainfall * 2.5) if data.rainfall > 0 else 0.0
-
-            raw = (slope_score * 0.28) + (snow_score * 0.32) + (wind_score * 0.22) + (temp_score * 0.10) + (rain_score * 0.08)
-            score = round(min(99.0, max(10.0, raw)), 1)
-            importances = [0.12, 0.10, 0.08, 0.16, 0.22, 0.08, 0.14, 0.07, 0.03]
-
-    # Assign risk level
-    level = "High" if score >= 70.0 else ("Moderate" if score >= 40.0 else "Low")
-
-    # Build dynamically responsive feature importance ranking reflecting the point's terrain and weather
-    temp_val = data.temperature_C if data.temperature_C is not None else data.temperature
-    precip_val = data.precip_mm if data.precip_mm is not None else data.rainfall
-    snowfall_val = data.snowfall_mm if data.snowfall_mm is not None else 0.0
-    snow_depth_val = data.snow_depth_mm if data.snow_depth_mm is not None else (data.snow_depth * 10.0)
-    wind_val = data.wind_speed
-    rh_val = data.relative_humidity if data.relative_humidity is not None else 65.0
-    pres_val = data.pressure_hPa if data.pressure_hPa is not None else 1013.25
-
-    if data.slope_angle <= 0.0:
-        ranked_factors = [
-            {"name": "Horizontal / Water Surface", "feature": "water_body", "importance": 0.95},
-            {"name": "Zero Shear Inclination", "feature": "slope_angle", "importance": 0.05}
-        ]
+            explanation = (
+                f"Bare ground / negligible snow cover ({f['snow_depth_cm']:.1f} cm pack, {f['snowfall_24h_cm']:.1f} cm/24h): "
+                f"no avalanche fuel present. {terrain_note}"
+            )
     else:
-        # Dynamic sensitivities for the current point's parameters
-        sens = {
-            'temperature_C': min(32.0, max(3.0, abs(temp_val) * 1.1 + (10.0 if temp_val > 15 else 4.0))),
-            'dewpoint_C': 4.0,
-            'precip_mm': min(35.0, max(2.0, precip_val * 2.5 + (10.0 if precip_val > 1 else 2.0))),
-            'snowfall_mm': min(35.0, max(2.0, snowfall_val * 3.0 + 3.0)),
-            'snow_depth_mm': min(38.0, max(3.0, (snow_depth_val / 30.0) + (15.0 if snow_depth_val > 50 else 3.0))),
-            'pressure_hPa': min(18.0, max(2.0, abs(pres_val - 1013.25) * 0.15 + 3.0)),
-            'wind_speed': min(35.0, max(3.0, wind_val * 0.9 + (10.0 if wind_val > 15 else 3.0))),
-            'relative_humidity': min(16.0, max(2.0, (rh_val / 100.0) * 12.0 + 2.0)),
-            'month': 3.0,
-            'slope_angle': min(38.0, max(2.0, (1.0 - abs(data.slope_angle - 38.0) / 25.0) * 35.0))
-        }
+        # Combine calibrated weather-snowpack release probability with physical terrain factor
+        final_prob = float(np.clip(cal_prob * t_mult, 0.005, 0.99))
+        # Guard against NaN/Inf in edge cases
+        if not math.isfinite(final_prob):
+            final_prob = 0.0
+        score = round(float(np.clip(final_prob * 100.0, 0.5, 99.0)), 1)
+        danger_preview = classify_eaws(score, max(f["snow_depth_cm"], f["snowfall_24h_cm"]), req.slope_angle)
+        prob_str = ", ".join(p["type"] for p in problems) if problems else "no acute storm problem flagged"
+        top_drv = shap_drivers[0] if shap_drivers else None
+        drv_txt = (
+            f" Primary TreeSHAP driver: {top_drv['name']} ({top_drv['value']} {top_drv['unit']}, "
+            f"SHAP {top_drv['shap']:+.2f})."
+            if top_drv
+            else ""
+        )
+        explanation = (
+            f"EAWS {danger_preview['eawsLevel']} ({danger_preview['level']}): calibrated weather-snowpack release probability "
+            f"{cal_prob*100:.0f}% adjusted by {t_mult:.2f}× terrain factor ({req.slope_angle:.1f}° slope). "
+            f"Active problems: {prob_str}.{drv_txt}"
+        )
 
-        # Blend with model baseline weights
-        base_dict = {FEATURE_NAMES[i]: importances[i] for i in range(len(FEATURE_NAMES))}
-        base_dict['slope_angle'] = 0.25
-        combined_scores = {k: sens[k] * (0.4 + base_dict.get(k, 0.1)) for k in sens}
-        tot_score = sum(combined_scores.values()) or 1.0
-
-        all_desc = {
-            **FEATURE_DESCRIPTIONS,
-            'slope_angle': 'Slope Angle Criticality'
-        }
-
-        ranked_factors = [
-            {"name": all_desc.get(k, k), "feature": k, "importance": round(v / tot_score, 3)}
-            for k, v in combined_scores.items()
-        ]
-        ranked_factors.sort(key=lambda x: x["importance"], reverse=True)
-
-    # Physical explanation
-    if data.slope_angle <= 0.0:
-        explanation = "Non-applicable hazard: Horizontal ground / water surface (slope: 0°). Avalanche release cannot occur."
-    elif data.slope_angle < 5.0:
-        explanation = f"Minimal hazard: Flat terrain (slope: {data.slope_angle}°). Insufficient gravitational shear stress for slab release."
-    elif level == "High":
-        explanation = f"Critical hazard alert: {ranked_factors[0]['name']} is primary driver. Slope at {data.slope_angle}° falls in acute shear zone."
-    elif level == "Moderate":
-        explanation = f"Moderate instability: {ranked_factors[0]['name']} elevated under current weather. Caution advised along steep gullies."
-    elif data.snow_depth < 5.0:
-        explanation = f"Stable terrain conditions: Ground snowpack is light ({data.snow_depth}cm). Normal precautions advised."
-    else:
-        explanation = "Stable snowpack conditions under current atmospheric and terrain telemetry."
+    danger = classify_eaws(score, max(f["snow_depth_cm"], f["snowfall_24h_cm"]), req.slope_angle)
+    if has_no_snow or is_hot_snowfree or req.slope_angle <= 1.0:
+        danger = {"eawsLevel": 1, "level": "Low", "color": "#5d7052"}
 
     return {
         "score": score,
-        "level": level,
-        "topFactors": ranked_factors,
-        "explanation": explanation
+        "rawProbability": round(raw_prob, 4),
+        "calibratedProbability": round(cal_prob, 4),
+        "terrainAdjustedProbability": round(final_prob, 4),
+        "terrainMultiplier": round(t_mult, 3),
+        "leewardAlignment": round(lee_align, 3) if lee_align is not None else None,
+        "eawsLevel": danger["eawsLevel"],
+        "level": danger["level"],
+        "color": danger["color"],
+        "problems": problems,
+        "shapBaseValue": round(base_value, 4),
+        "shapDrivers": shap_drivers[:10],
+        # Backward-compatible normalized topFactors slice
+        "topFactors": [
+            {
+                "name": d["name"],
+                "feature": d["feature"],
+                "importance": d["importance"],
+                "shap": d["shap"],
+                "value": d["value"],
+                "unit": d["unit"],
+                "direction": d["direction"],
+            }
+            for d in shap_drivers[:10]
+        ],
+        "terrainNote": terrain_note,
+        "explanation": explanation,
+        "source": source,
+        "modelVersion": schema.get("version", "2.0.0"),
+        "optimalThreshold": schema.get("optimal_threshold"),
     }
 
+
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8000)

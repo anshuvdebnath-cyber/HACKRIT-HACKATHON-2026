@@ -1,423 +1,238 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Sliders, RotateCcw, Sparkles, Mountain, Wind, Thermometer, CloudSnow, CloudRain, Cpu } from 'lucide-react';
-import { calculateSimulatedRisk, simulateScenarioApi, getRiskColor } from '../services/riskService';
-import FeatureImportanceChart from './FeatureImportanceChart';
+import { Sliders, RotateCcw, Droplets, Cpu } from 'lucide-react';
+import { calculateLocalPhysics, simulateScenarioApi, getEawsMeta } from '../services/riskService';
+import ShapExplainabilityChart from './ShapExplainabilityChart';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const PRESETS = [
+  { id: 'storm', label: 'Storm Slab', params: { snow_depth_cm: 120, snowfall_24h_cm: 35, snowfall_72h_cm: 65, wind_max_ms: 14, temp_mean_c: -6, rain_24h_mm: 0, slope_angle: 39, aspect_deg: 45, wind_direction_deg: 225, month: 2 } },
+  { id: 'wind', label: 'Wind Slab', params: { snow_depth_cm: 95, snowfall_24h_cm: 18, snowfall_72h_cm: 30, wind_max_ms: 18, temp_mean_c: -9, rain_24h_mm: 0, slope_angle: 38, aspect_deg: 90, wind_direction_deg: 270, month: 1 } },
+  { id: 'ros', label: 'Rain-on-Snow', params: { snow_depth_cm: 80, snowfall_24h_cm: 0, snowfall_72h_cm: 12, wind_max_ms: 8, temp_mean_c: 2.5, rain_24h_mm: 28, slope_angle: 36, aspect_deg: 180, wind_direction_deg: 225, month: 3 } },
+  { id: 'dry', label: 'Dry Summer', params: { snow_depth_cm: 0, snowfall_24h_cm: 0, snowfall_72h_cm: 0, wind_max_ms: 5, temp_mean_c: 28, rain_24h_mm: 0, slope_angle: 38, aspect_deg: 180, wind_direction_deg: 180, month: 7 } },
+  { id: 'stable', label: 'Stable', params: { snow_depth_cm: 45, snowfall_24h_cm: 0, snowfall_72h_cm: 0, wind_max_ms: 3, temp_mean_c: -8, rain_24h_mm: 0, slope_angle: 22, aspect_deg: 45, wind_direction_deg: 45, month: 1 } },
+];
+
+function SliderRow({ label, value, display, min, max, step = 1, onChange, hint }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between items-center text-xs">
+        <span className="font-bold text-earth-800 font-heading">{label}</span>
+        <span className="font-mono font-bold text-terracotta-800 bg-earth-100 px-2 py-0.5 rounded tabular-nums">
+          {display}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-terracotta-500 cursor-pointer"
+      />
+      {hint && <div className="text-[10px] text-earth-600">{hint}</div>}
+    </div>
+  );
+}
 
 export default function ScenarioSimulator({ baseVillage }) {
-  // Initialize sliders with base village or defaults
-  const [snowDepth, setSnowDepth] = useState(baseVillage?.weather?.snowfall24h ?? 35);
-  const [slopeAngle, setSlopeAngle] = useState(baseVillage?.slopeAngle ?? 38);
-  const [windSpeed, setWindSpeed] = useState(baseVillage?.weather?.windSpeed ?? 22);
-  const [temperature, setTemperature] = useState(baseVillage?.weather?.temperature ?? -3);
-  const [rainfall, setRainfall] = useState(baseVillage?.weather?.rainfall24h ?? 0);
-  const [backendResult, setBackendResult] = useState(null);
-  const [isBackendSyncing, setIsBackendSyncing] = useState(false);
+  const initFromBase = () => ({
+    snow_depth_cm: Math.round(baseVillage?.weather?.snow_depth_cm ?? 65),
+    snowfall_24h_cm: Math.round(baseVillage?.weather?.snowfall_24h_cm ?? 10),
+    snowfall_72h_cm: Math.round(baseVillage?.weather?.snowfall_72h_cm ?? 22),
+    wind_max_ms: Math.round(baseVillage?.weather?.wind_max_ms ?? 9),
+    temp_mean_c: Math.round(baseVillage?.weather?.temp_mean_c ?? -5),
+    rain_24h_mm: Math.round(baseVillage?.weather?.rain_24h_mm ?? 0),
+    slope_angle: Math.round(baseVillage?.slopeAngle ?? 38),
+    aspect_deg: Math.round(baseVillage?.aspectDeg ?? 45),
+    wind_direction_deg: Math.round(baseVillage?.weather?.wind_direction_deg ?? 225),
+    month: 2,
+  });
 
-  // Debounced backend ML inference call
-  useEffect(() => {
-    let isMounted = true;
-    const timer = setTimeout(async () => {
-      if (!isMounted) return;
-      setIsBackendSyncing(true);
-      const result = await simulateScenarioApi({
-        snow_depth: Number(snowDepth),
-        slope_angle: Number(slopeAngle),
-        wind_speed: Number(windSpeed),
-        temperature: Number(temperature),
-        rainfall: Number(rainfall)
-      });
-      if (isMounted) {
-        setBackendResult(result);
-        setIsBackendSyncing(false);
-      }
-    }, 220);
-
-    return () => {
-      isMounted = false;
-      clearTimeout(timer);
-    };
-  }, [snowDepth, slopeAngle, windSpeed, temperature, rainfall]);
-
-  // Instant zero-lag physical fallback
-  const localResult = useMemo(() => {
-    return calculateSimulatedRisk({
-      snow_depth: Number(snowDepth),
-      slope_angle: Number(slopeAngle),
-      wind_speed: Number(windSpeed),
-      temperature: Number(temperature),
-      rainfall: Number(rainfall)
-    });
-  }, [snowDepth, slopeAngle, windSpeed, temperature, rainfall]);
-
-  const activeResult = backendResult || localResult;
-  const { avalancheRisk, floodRisk, topFactors, explanation } = activeResult;
-  const avalColor = getRiskColor(avalancheRisk.level);
-
+  const [params, setParams] = useState(initFromBase);
   const [activePreset, setActivePreset] = useState(null);
+  const [apiResult, setApiResult] = useState(null);
+  const [syncing, setSyncing] = useState(false);
 
-  // Preset Scenarios
-  const applyPreset = (preset) => {
-    setActivePreset(preset);
-    if (preset === 'blizzard') {
-      setSnowDepth(45);
-      setSlopeAngle(41);
-      setWindSpeed(35);
-      setTemperature(-7);
-      setRainfall(0);
-    } else if (preset === 'rainOnSnow') {
-      setSnowDepth(25);
-      setSlopeAngle(38);
-      setWindSpeed(12);
-      setTemperature(3);
-      setRainfall(32);
-    } else if (preset === 'deepFreeze') {
-      setSnowDepth(15);
-      setSlopeAngle(35);
-      setWindSpeed(24);
-      setTemperature(-18);
-      setRainfall(0);
-    } else if (preset === 'stable') {
-      setSnowDepth(5);
-      setSlopeAngle(24);
-      setWindSpeed(8);
-      setTemperature(-4);
-      setRainfall(0);
-    }
-  };
-
-  const handleReset = () => {
+  const update = (key, val) => {
     setActivePreset(null);
-    setSnowDepth(baseVillage?.weather?.snowfall24h ?? 20);
-    setSlopeAngle(baseVillage?.slopeAngle ?? 36);
-    setWindSpeed(baseVillage?.weather?.windSpeed ?? 15);
-    setTemperature(baseVillage?.weather?.temperature ?? -2);
-    setRainfall(baseVillage?.weather?.rainfall24h ?? 0);
+    setParams((prev) => {
+      const next = { ...prev, [key]: val };
+      if (key === 'snowfall_24h_cm' && next.snowfall_72h_cm < val) next.snowfall_72h_cm = val;
+      if (key === 'snowfall_72h_cm' && next.snowfall_24h_cm > val) next.snowfall_24h_cm = val;
+      return next;
+    });
   };
+
+  useEffect(() => {
+    let active = true;
+    const t = setTimeout(async () => {
+      setSyncing(true);
+      const res = await simulateScenarioApi({
+        ...params,
+        temp_max_c: params.temp_mean_c + 3,
+        temp_min_c: params.temp_mean_c - 3.5,
+        wind_72h_max_ms: Math.max(params.wind_max_ms, params.wind_max_ms * 1.1),
+      });
+      if (active) {
+        setApiResult(res);
+        setSyncing(false);
+      }
+    }, 240);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [params]);
+
+  const localPreview = useMemo(
+    () =>
+      calculateLocalPhysics({
+        ...params,
+        temp_max_c: params.temp_mean_c + 3,
+        wind_72h_max_ms: Math.max(params.wind_max_ms, params.wind_max_ms * 1.1),
+      }),
+    [params]
+  );
+
+  const res = apiResult || localPreview;
+  const aval = res.avalancheRisk || {};
+  const flood = res.floodRisk || {};
+  const eaws = getEawsMeta(aval.eawsLevel ?? 1);
+  const isMl = res.source === 'xgboost-v2-calibrated';
 
   return (
-    <div className="bg-earth-50 rounded-2xl p-6 border border-earth-200 shadow-sm space-y-6">
-      
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-earth-200/90 pb-4">
+    <div className="bg-earth-50 rounded-2xl p-6 border border-earth-200 shadow-sm space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-earth-200 pb-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-terracotta-600" />
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-terracotta-700 font-heading">
-                Interactive Explainability Sandbox
-              </span>
-            </div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-earth-200/90 border border-earth-300/80 text-xs font-semibold text-earth-800 shadow-sm">
-              <Cpu className={`w-3.5 h-3.5 ${isBackendSyncing ? 'animate-spin text-terracotta-600' : 'text-moss-600'}`} />
-              <span>{isBackendSyncing ? 'Evaluating ML inference...' : (activeResult?.source === 'backend-ml' || activeResult?.source === 'live-fastapi-xgboost') ? 'FastAPI XGBoost Service' : 'Calibrated Physics Model'}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-terracotta-700 font-heading">
+              <Sliders className="w-3.5 h-3.5" /> Interactive Explainability Sandbox
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-earth-200/90 border border-earth-300 text-[11px] font-mono font-semibold text-earth-800">
+              <Cpu className={`w-3 h-3 ${syncing ? 'animate-spin text-terracotta-600' : 'text-moss-600'}`} />
+              {syncing ? 'Evaluating…' : isMl ? 'XGBoost v2 (live)' : 'Physics Preview'}
             </span>
           </div>
-          <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-earth-900 mt-1">
+          <h2 className="font-heading text-2xl font-extrabold text-earth-900 mt-0.5">
             What-If Scenario Simulator
           </h2>
-          <p className="text-xs sm:text-sm text-earth-700 font-medium">
-            Manipulate snowpack and meteorological triggers to see real-time model re-computation and factor shifts
+          <p className="text-xs text-earth-700 font-medium">
+            Manipulate exact SI snowpack, storm, wind-aspect, and terrain triggers to inspect real-time EAWS & TreeSHAP shifts.
           </p>
         </div>
 
-        {/* Presets and Reset - Unified, Perfectly Aligned Toolbar */}
-        <div className="flex items-center gap-2 flex-shrink-0 self-start lg:self-center">
-          <div className="inline-flex items-center bg-white p-1 rounded-xl border border-earth-300/80 shadow-sm">
-            <span className="text-sm sm:text-base font-black text-earth-950 font-heading tracking-tight px-3 select-none">
-              Presets:
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => applyPreset('blizzard')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  activePreset === 'blizzard'
-                    ? 'bg-terracotta-500 text-white shadow-sm font-bold'
-                    : 'text-earth-700 hover:bg-earth-100 hover:text-earth-900'
-                }`}
-              >
-                Blizzard
-              </button>
-              <button
-                onClick={() => applyPreset('rainOnSnow')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  activePreset === 'rainOnSnow'
-                    ? 'bg-terracotta-500 text-white shadow-sm font-bold'
-                    : 'text-earth-700 hover:bg-earth-100 hover:text-earth-900'
-                }`}
-              >
-                Rain-on-Snow
-              </button>
-              <button
-                onClick={() => applyPreset('deepFreeze')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  activePreset === 'deepFreeze'
-                    ? 'bg-terracotta-500 text-white shadow-sm font-bold'
-                    : 'text-earth-700 hover:bg-earth-100 hover:text-earth-900'
-                }`}
-              >
-                Deep Freeze
-              </button>
-              <button
-                onClick={() => applyPreset('stable')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  activePreset === 'stable'
-                    ? 'bg-terracotta-500 text-white shadow-sm font-bold'
-                    : 'text-earth-700 hover:bg-earth-100 hover:text-earth-900'
-                }`}
-              >
-                Stable
-              </button>
-            </div>
-
-            <div className="w-px h-5 bg-earth-200 mx-1.5" />
-
+        <div className="inline-flex flex-wrap items-center bg-white p-1 rounded-xl border border-earth-300 shadow-sm gap-1">
+          {PRESETS.map((p) => (
             <button
-              onClick={handleReset}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-earth-600 hover:text-earth-900 hover:bg-earth-100 transition-all cursor-pointer"
-              title="Reset parameters to baseline"
+              key={p.id}
+              onClick={() => {
+                setActivePreset(p.id);
+                setParams(p.params);
+              }}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                activePreset === p.id
+                  ? 'bg-terracotta-500 text-white shadow-sm'
+                  : 'text-earth-700 hover:bg-earth-100'
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5 text-earth-500" />
-              <span className="font-heading hidden sm:inline">Reset</span>
+              {p.label}
             </button>
-          </div>
+          ))}
+          <button
+            onClick={() => {
+              setActivePreset(null);
+              setParams(initFromBase());
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-earth-600 hover:bg-earth-100 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" /> Reset
+          </button>
         </div>
       </div>
 
-      {/* Simulator Body: Sliders on left, Live Output & Chart on right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left Column: Sliders (5 cols) */}
-        <div className="lg:col-span-5 bg-white p-5 rounded-xl border border-earth-200/90 shadow-sm space-y-4">
-          <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-earth-800 border-b border-earth-100 pb-2 font-heading">
-            Terrain & Weather Parameters
-          </h3>
-
-          {/* 1. Snow Depth */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between items-center text-xs sm:text-sm">
-              <span className="font-bold text-earth-800 flex items-center gap-1.5 font-heading">
-                <CloudSnow className="w-4 h-4 text-blue-500" />
-                Fresh Snowfall (24h)
-              </span>
-              <span className="font-mono font-bold text-terracotta-700 bg-earth-100 px-2.5 py-0.5 rounded text-xs sm:text-sm">
-                {snowDepth} cm
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              value={snowDepth}
-              onChange={(e) => {
-                setSnowDepth(Number(e.target.value));
-                setActivePreset(null);
-              }}
-              className="w-full accent-terracotta-500 cursor-pointer"
-            />
-            <div className="flex justify-between text-xs text-earth-600 font-medium">
-              <span>0 cm (Bare)</span>
-              <span className="font-semibold text-earth-800">30 cm (Heavy Slab)</span>
-              <span>100 cm (Extreme)</span>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-5 bg-white p-5 rounded-xl border border-earth-200 shadow-sm space-y-4">
+          <SliderRow label="Total Snowpack Depth" value={params.snow_depth_cm} display={`${params.snow_depth_cm} cm`} min={0} max={250} onChange={(v) => update('snow_depth_cm', v)} hint="0 cm = bare ground (forces avalanche danger to 0)" />
+          <SliderRow label="24h Fresh Snowfall" value={params.snowfall_24h_cm} display={`${params.snowfall_24h_cm} cm`} min={0} max={80} onChange={(v) => update('snowfall_24h_cm', v)} />
+          <SliderRow label="72h Storm Loading" value={params.snowfall_72h_cm} display={`${params.snowfall_72h_cm} cm`} min={0} max={150} onChange={(v) => update('snowfall_72h_cm', v)} />
+          <SliderRow label="Max Wind (10m)" value={params.wind_max_ms} display={`${params.wind_max_ms} m/s (${Math.round(params.wind_max_ms * 3.6)} km/h)`} min={0} max={30} onChange={(v) => update('wind_max_ms', v)} />
+          <SliderRow label="Mean Air Temperature" value={params.temp_mean_c} display={`${params.temp_mean_c > 0 ? '+' : ''}${params.temp_mean_c}°C`} min={-25} max={35} step={0.5} onChange={(v) => update('temp_mean_c', v)} />
+          <SliderRow label="24h Liquid Rainfall" value={params.rain_24h_mm} display={`${params.rain_24h_mm} mm`} min={0} max={80} onChange={(v) => update('rain_24h_mm', v)} />
+          <SliderRow label="Slope Incline" value={params.slope_angle} display={`${params.slope_angle}°`} min={0} max={75} onChange={(v) => update('slope_angle', v)} hint="0° = flat, 28°–45° = prime slab band, >70° = cliff sluff" />
+          <div className="grid grid-cols-2 gap-3">
+            <SliderRow label="Slope Aspect" value={params.aspect_deg} display={`${params.aspect_deg}°`} min={0} max={355} step={5} onChange={(v) => update('aspect_deg', v)} />
+            <SliderRow label="Wind From" value={params.wind_direction_deg} display={`${params.wind_direction_deg}°`} min={0} max={355} step={5} onChange={(v) => update('wind_direction_deg', v)} />
           </div>
-
-          {/* 2. Slope Angle */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between items-center text-xs sm:text-sm">
-              <span className="font-bold text-earth-800 flex items-center gap-1.5 font-heading">
-                <Mountain className="w-4 h-4 text-earth-700" />
-                Slope Incline Angle
-              </span>
-              <span className="font-mono font-bold text-terracotta-700 bg-earth-100 px-2.5 py-0.5 rounded text-xs sm:text-sm">
-                {slopeAngle}°
-              </span>
-            </div>
-            <input
-              type="range"
-              min="15"
-              max="55"
-              step="1"
-              value={slopeAngle}
-              onChange={(e) => {
-                setSlopeAngle(Number(e.target.value));
-                setActivePreset(null);
-              }}
-              className="w-full accent-terracotta-500 cursor-pointer"
-            />
-            <div className="flex justify-between text-xs text-earth-600 font-medium">
-              <span>15° (Low)</span>
-              <span className="text-clay-700 font-bold">38° (Peak Avalanche Hazard)</span>
-              <span>55° (Sluff)</span>
-            </div>
+          <div className="flex items-center justify-between text-xs pt-1 border-t border-earth-100">
+            <span className="font-bold text-earth-800 font-heading">Season Month</span>
+            <select
+              value={params.month}
+              onChange={(e) => update('month', Number(e.target.value))}
+              className="bg-earth-100 border border-earth-300 rounded-lg px-2.5 py-1 font-mono text-xs text-earth-900 cursor-pointer"
+            >
+              {MONTHS.map((m, idx) => (
+                <option key={m} value={idx + 1}>{m}</option>
+              ))}
+            </select>
           </div>
-
-          {/* 3. Wind Speed */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between items-center text-xs sm:text-sm">
-              <span className="font-bold text-earth-800 flex items-center gap-1.5 font-heading">
-                <Wind className="w-4 h-4 text-earth-700" />
-                Crest Wind Speed
-              </span>
-              <span className="font-mono font-bold text-terracotta-700 bg-earth-100 px-2.5 py-0.5 rounded text-xs sm:text-sm">
-                {windSpeed} km/h
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="70"
-              step="1"
-              value={windSpeed}
-              onChange={(e) => {
-                setWindSpeed(Number(e.target.value));
-                setActivePreset(null);
-              }}
-              className="w-full accent-terracotta-500 cursor-pointer"
-            />
-            <div className="flex justify-between text-xs text-earth-600 font-medium">
-              <span>0 km/h (Calm)</span>
-              <span>25 km/h (Drifting)</span>
-              <span>70 km/h (Gale)</span>
-            </div>
-          </div>
-
-          {/* 4. Temperature */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between items-center text-xs sm:text-sm">
-              <span className="font-bold text-earth-800 flex items-center gap-1.5 font-heading">
-                <Thermometer className="w-4 h-4 text-terracotta-500" />
-                Air Temperature
-              </span>
-              <span className="font-mono font-bold text-terracotta-700 bg-earth-100 px-2.5 py-0.5 rounded text-xs sm:text-sm">
-                {temperature > 0 ? `+${temperature}` : temperature}°C
-              </span>
-            </div>
-            <input
-              type="range"
-              min="-25"
-              max="15"
-              step="1"
-              value={temperature}
-              onChange={(e) => {
-                setTemperature(Number(e.target.value));
-                setActivePreset(null);
-              }}
-              className="w-full accent-terracotta-500 cursor-pointer"
-            />
-            <div className="flex justify-between text-xs text-earth-600 font-medium">
-              <span>-25°C (Facet)</span>
-              <span>0°C (Isothermal)</span>
-              <span>+15°C (Wet Slide)</span>
-            </div>
-          </div>
-
-          {/* 5. Rainfall */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between items-center text-xs sm:text-sm">
-              <span className="font-bold text-earth-800 flex items-center gap-1.5 font-heading">
-                <CloudRain className="w-4 h-4 text-blue-600" />
-                Liquid Rainfall (24h)
-              </span>
-              <span className="font-mono font-bold text-terracotta-700 bg-earth-100 px-2.5 py-0.5 rounded text-xs sm:text-sm">
-                {rainfall} mm
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="50"
-              step="1"
-              value={rainfall}
-              onChange={(e) => {
-                setRainfall(Number(e.target.value));
-                setActivePreset(null);
-              }}
-              className="w-full accent-terracotta-500 cursor-pointer"
-            />
-            <div className="flex justify-between text-xs text-earth-600 font-medium">
-              <span>0 mm (Dry)</span>
-              <span>20 mm (Saturation)</span>
-              <span>50 mm (Torrents)</span>
-            </div>
-          </div>
-
         </div>
 
-        {/* Right Column: Live Output & Chart.js (7 cols) */}
         <div className="lg:col-span-7 space-y-4">
-          
-          {/* Live Score Summary Cards */}
-          <div className="grid grid-cols-2 gap-4">
-            
-            {/* Avalanche Live Score */}
-            <div className="bg-white p-4 sm:p-5 rounded-xl border border-earth-200/90 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-earth-600 font-heading">
-                  Simulated Avalanche Risk
-                </span>
-                <div className="flex items-baseline gap-2.5 mt-1.5">
-                  <span className="text-3xl sm:text-4xl font-heading font-black" style={{ color: avalColor }}>
-                    {avalancheRisk.score}
-                  </span>
-                  <span className="text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full uppercase" style={{
-                    backgroundColor: `${avalColor}15`,
-                    color: avalColor
-                  }}>
-                    {avalancheRisk.level}
-                  </span>
-                </div>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="bg-white p-4 rounded-xl border border-earth-200 shadow-sm flex items-center gap-4">
               <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center text-white shadow"
-                style={{ backgroundColor: avalColor }}
+                className="w-14 h-14 rounded-xl flex flex-col items-center justify-center text-white flex-shrink-0 shadow"
+                style={{ backgroundColor: eaws.color }}
               >
-                <Mountain className="w-6 h-6" />
+                <span className="text-[9px] uppercase font-bold opacity-90">EAWS</span>
+                <span className="text-2xl font-mono font-extrabold leading-none">{eaws.level}</span>
               </div>
-            </div>
-
-            {/* Flood Live Score */}
-            <div className="bg-white p-4 sm:p-5 rounded-xl border border-earth-200/90 shadow-sm flex items-center justify-between">
               <div>
-                <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-earth-600 font-heading">
-                  Simulated Flood Risk
-                </span>
-                <div className="flex items-baseline gap-2.5 mt-1.5">
-                  <span className="text-3xl sm:text-4xl font-heading font-black text-earth-900">
-                    {floodRisk.score}
-                  </span>
-                  <span className="text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 uppercase">
-                    {floodRisk.level}
-                  </span>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-earth-600 font-heading">Avalanche Risk</div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-mono font-extrabold text-earth-900">{Number(aval.score ?? 0).toFixed(1)}</span>
+                  <span className="text-xs font-bold" style={{ color: eaws.color }}>{eaws.label}</span>
+                </div>
+                <div className="text-[11px] font-mono text-earth-600">
+                  Prob {Math.round((aval.calibratedProbability ?? 0) * 100)}% · Terrain {Number(aval.terrainMultiplier ?? 0).toFixed(2)}×
                 </div>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow">
-                <CloudRain className="w-6 h-6" />
+            </div>
+
+            <div className="bg-white p-4 rounded-xl border border-earth-200 shadow-sm flex items-center gap-4">
+              <div
+                className="w-14 h-14 rounded-xl flex items-center justify-center text-white flex-shrink-0 shadow"
+                style={{ backgroundColor: flood.color || '#5d7052' }}
+              >
+                <Droplets className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-earth-600 font-heading">Runoff / Flood</div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-mono font-extrabold text-earth-900">{Number(flood.score ?? 0).toFixed(0)}</span>
+                  <span className="text-xs font-bold" style={{ color: flood.color || '#5d7052' }}>{flood.level}</span>
+                </div>
+                <div className="text-[11px] font-mono text-earth-600">
+                  {Number(flood.effectiveWaterMm ?? 0).toFixed(1)} mm eff. ({Number(flood.snowmeltMm ?? 0).toFixed(1)} mm melt)
+                </div>
               </div>
             </div>
-
           </div>
 
-          {/* Dynamic Physical Explanation Banner */}
-          <div className="bg-earth-100/90 p-4 rounded-xl border border-earth-300/80 text-xs sm:text-sm text-earth-800 flex items-start gap-3">
-            <Sparkles className="w-5 h-5 text-terracotta-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold text-earth-900 block mb-0.5 font-heading text-sm sm:text-base">Physical Model Analysis:</span>
-              <p className="leading-relaxed text-earth-800 font-medium">{explanation}</p>
-            </div>
+          <div className="bg-earth-900 text-earth-100 rounded-xl p-4 text-xs leading-relaxed border border-earth-800">
+            {res.explanation}
           </div>
 
-          {/* Real-time Feature Importance Chart powered by Chart.js */}
-          <FeatureImportanceChart
-            factors={topFactors}
-            villageName="Simulated Scenario"
-            riskLevel={avalancheRisk.level}
+          <ShapExplainabilityChart
+            drivers={res.shapDrivers || res.topFactors || []}
+            source={res.source}
+            baseValue={res.shapBaseValue ?? 0}
+            sectorName="Simulated Scenario"
           />
-
         </div>
-
       </div>
-
     </div>
   );
 }

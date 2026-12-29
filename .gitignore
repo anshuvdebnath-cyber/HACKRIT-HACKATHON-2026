@@ -1,13 +1,33 @@
+# Dependencies
 node_modules/
 **/node_modules/
+
+# Environment & secrets
 .env
 .env.*
 **/.env
+
+# Build outputs
 dist/
 **/dist/
 build/
-.DS_Store
-Thumbs.db
+
+# Python
 .venv/
 __pycache__/
+**/__pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
+
+# Binary ML caches (keep JSON models & metadata tracked)
+*.pkl
+*.pickle
+
+# Runtime data
+backend/data/history.json
+ml-service/data/cache/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
