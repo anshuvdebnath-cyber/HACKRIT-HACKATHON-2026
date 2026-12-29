@@ -51,7 +51,7 @@ export default function Header({
               HimVigil
             </button>
 
-            <nav aria-label="Primary" className="hv-reelo-links hidden lg:flex">
+            <nav aria-label="Primary" className="hv-reelo-links">
               {NAV_ITEMS.map(({ id, label }) => {
                 const active = activeTab === id;
                 return (
@@ -73,7 +73,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={onClearCustom}
-                className="hv-reelo-pill hv-reelo-pill-outline hidden sm:inline-flex cursor-pointer hover:border-[#F4F7FB]/50 hover:text-[#F4F7FB]"
+                className="hv-reelo-pill hv-reelo-pill-outline hv-reelo-status cursor-pointer hover:border-[#F4F7FB]/50 hover:text-[#F4F7FB]"
                 title="Clear custom coordinate pin"
               >
                 <X className="w-3 h-3" />
@@ -84,7 +84,7 @@ export default function Header({
             <button
               type="button"
               onClick={() => alertCount > 0 && setActiveTab('matrix')}
-              className={`hv-reelo-pill hv-reelo-pill-outline hidden sm:inline-flex ${
+              className={`hv-reelo-pill hv-reelo-pill-outline hv-reelo-status ${
                 alertCount > 0 ? 'cursor-pointer border-[#EF4444]/45 text-[#F4F7FB]' : 'cursor-default'
               }`}
               title={
@@ -124,7 +124,7 @@ export default function Header({
               onClick={() => setDrawerOpen((o) => !o)}
               aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={drawerOpen}
-              className="hv-reelo-pill hv-reelo-pill-accent lg:hidden !px-2.5"
+              className="hv-reelo-pill hv-reelo-pill-accent hv-reelo-mobile-only !px-2.5"
             >
               {drawerOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -134,7 +134,7 @@ export default function Header({
         {drawerOpen && (
           <nav
             aria-label="Menu navigation"
-            className="hv-popover mx-3 mb-3 flex flex-col gap-1 rounded-2xl p-2 sm:mx-6 lg:hidden"
+            className="hv-popover mx-3 mb-3 flex flex-col gap-1 rounded-2xl p-2 sm:mx-6 hv-reelo-bottom-dock"
           >
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
@@ -146,7 +146,7 @@ export default function Header({
                     setActiveTab(id);
                     setDrawerOpen(false);
                   }}
-                  className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium hv-color-smooth cursor-pointer ${
+                  className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium hv-color-smooth cursor-pointer ${
                     active ? 'hv-pill-white font-semibold' : 'text-[#F4F7FB]/80 hover:bg-white/[0.06]'
                   }`}
                 >
@@ -161,7 +161,7 @@ export default function Header({
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-[100] sm:inset-x-4 lg:hidden"
+        className="hv-reelo-bottom-dock fixed inset-x-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-[100] sm:inset-x-4"
       >
         <div className="hv-popover mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-full p-1">
           {NAV_ITEMS.filter((n) => n.mobile).map(({ id, label, shortLabel, icon: Icon }) => {
