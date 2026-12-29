@@ -19,7 +19,7 @@ import {
   fetchModelStatus,
   fetchModelCard,
 } from './services/riskService';
-import { Mountain, Loader2, ServerOff } from 'lucide-react';
+import { Loader2, ServerOff } from 'lucide-react';
 
 export default function App() {
   const [villages, setVillages] = useState([]);
@@ -129,8 +129,8 @@ export default function App() {
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col bg-[#030406]">
-      {/* Live-animated grainy obsidian ambient-orb WebGL shader (z-0, strictly non-interactive) */}
-      <ShaderBackground mode={activeTab === 'home' ? 'hero' : 'dashboard'} />
+      {/* Unified live-animated grainy ambient-orb WebGL shader (persistent across all pages) */}
+      <ShaderBackground />
 
       <Header
         activeTab={activeTab}
@@ -308,9 +308,8 @@ export default function App() {
 
       <footer className="relative z-10 mx-auto w-full max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8 lg:pb-8">
         <div className="flex flex-col items-center justify-between gap-2 border-t border-white/[0.08] pt-4 text-xs hv-dim sm:flex-row">
-          <div className="flex items-center gap-2 font-display text-sm font-semibold hv-ink">
-            <Mountain className="w-4 h-4 text-[#22c55e]" />
-            HimVigil v2.0
+          <div className="font-display text-sm font-semibold hv-ink tracking-tight">
+            HimVigil <span className="font-mono text-[11px] font-normal hv-dim">v2.0</span>
           </div>
           <p className="text-center text-[11px] sm:text-right">
             Prototype decision-support index · Open-Meteo (ERA5-Land / Copernicus DEM GLO-90) &amp; HiAVALDB · Not an official DGRE/NDMA/SLF warning.

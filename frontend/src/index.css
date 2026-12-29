@@ -12,17 +12,17 @@
 @layer base {
   :root {
     --bg-void: #050608;
-    --panel-bg: rgba(11, 15, 14, 0.86);
-    --panel-bg-solid: #0d1211;
-    --card-bg: rgba(17, 22, 21, 0.90);
-    --card-bg-elevated: rgba(23, 29, 27, 0.94);
-    --subtle-bg: rgba(255, 255, 255, 0.045);
-    --subtle-bg-hover: rgba(255, 255, 255, 0.085);
-    --border-line: rgba(255, 255, 255, 0.085);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --ink: #f4f7f6;
-    --ink-muted: #9aa7a3;
-    --ink-dim: #66736f;
+    --panel-bg: rgba(9, 13, 14, 0.78);
+    --panel-bg-solid: #0b0f10;
+    --card-bg: rgba(14, 19, 20, 0.82);
+    --card-bg-elevated: rgba(20, 27, 28, 0.90);
+    --subtle-bg: rgba(6, 10, 12, 0.50);
+    --subtle-bg-hover: rgba(255, 255, 255, 0.10);
+    --border-line: rgba(255, 255, 255, 0.11);
+    --border-strong: rgba(255, 255, 255, 0.20);
+    --ink: #f6f9f8;
+    --ink-muted: #c2ceca;
+    --ink-dim: #95a5a0;
     --emerald: #22c55e;
     --teal: #2dd4bf;
     --amber: #f59e0b;
@@ -136,15 +136,17 @@
 }
 
 .hv-pill-dark {
-  background-color: rgba(255, 255, 255, 0.055);
+  background-color: rgba(6, 10, 14, 0.62);
   color: var(--ink);
-  border: 1px solid var(--border-line);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .hv-pill-dark:hover {
-  background-color: rgba(255, 255, 255, 0.11);
-  border-color: var(--border-strong);
+  background-color: rgba(12, 18, 24, 0.82);
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
 .hv-input {
@@ -204,13 +206,13 @@
   background-size: 16px 16px;
 }
 
-/* Non-WebGL CSS fallback mirroring Image 1's pure-black drifting orbs + grain */
+/* Non-WebGL CSS fallback mirroring moody low-glare drifting orbs */
 .hv-shader-fallback-hero {
   background:
-    radial-gradient(circle at 64% 40%, rgba(43, 127, 232, 0.62) 0%, rgba(16, 48, 92, 0.28) 32%, transparent 62%),
-    radial-gradient(circle at 22% 58%, rgba(92, 174, 224, 0.42) 0%, transparent 48%),
-    radial-gradient(circle at 46% 86%, rgba(82, 118, 108, 0.34) 0%, transparent 46%),
-    radial-gradient(circle at 92% 54%, rgba(156, 107, 130, 0.28) 0%, transparent 42%),
+    radial-gradient(circle at 64% 40%, rgba(28, 76, 140, 0.55) 0%, rgba(12, 32, 62, 0.25) 34%, transparent 64%),
+    radial-gradient(circle at 22% 58%, rgba(44, 88, 120, 0.36) 0%, transparent 48%),
+    radial-gradient(circle at 46% 86%, rgba(48, 68, 60, 0.30) 0%, transparent 46%),
+    radial-gradient(circle at 92% 54%, rgba(82, 56, 68, 0.24) 0%, transparent 42%),
     #040507;
 }
 

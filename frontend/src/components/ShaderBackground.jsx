@@ -9,16 +9,15 @@ const VERTEX_SHADER = `
   }
 `;
 
-// Live-animated grainy obsidian ambient-orb WebGL shader matching reference image:
-// Pitch-black canvas with huge luminous cobalt/cerulean blue, icy sky, muted olive-sage,
-// warm dark taupe/bronze eclipsed inner shadow, and tactile analog film grain.
-// Strictly non-interactive with mouse/pointer input.
+// Unified live-animated moody ambient-orb WebGL shader applied consistently
+// across every page of the site (zero mode switching / zero tab glitches).
+// Luminance is toned down and filmically rolled off so crisp white UI text
+// remains effortlessly readable everywhere. Strictly non-interactive with mouse.
 const FRAGMENT_SHADER = `
   precision highp float;
   varying vec2 v_uv;
   uniform float u_time;
   uniform vec2 u_resolution;
-  uniform float u_mode; // 0.0 = hero (vivid reference palette), 1.0 = dashboard (restrained emerald-teal)
 
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -37,121 +36,101 @@ const FRAGMENT_SHADER = `
   void main() {
     vec2 uv = v_uv;
     float aspect = max(u_resolution.x / max(u_resolution.y, 1.0), 0.5);
-    // Centered aspect-corrected coords, height spans [-0.5, 0.5]
     vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
-    // Smooth, clearly perceptible autonomous motion
-    float t = u_time * 0.42;
+    float t = u_time * 0.36;
 
-    // Slight organic slow liquid warp so shapes breathe continuously
+    // Gentle autonomous liquid drift
     vec2 warp = vec2(
-      sin(p.y * 2.4 + t * 0.65) * 0.045 + cos(p.x * 1.9 - t * 0.48) * 0.030,
-      cos(p.x * 2.2 + t * 0.55) * 0.040 + sin(p.y * 1.8 + t * 0.72) * 0.028
+      sin(p.y * 2.3 + t * 0.62) * 0.042 + cos(p.x * 1.8 - t * 0.46) * 0.028,
+      cos(p.x * 2.1 + t * 0.52) * 0.036 + sin(p.y * 1.7 + t * 0.68) * 0.026
     );
     vec2 pw = p + warp;
 
-    // Pure deep black base matching left edge of reference
+    // Deep pitch-obsidian base
     vec3 col = vec3(0.008, 0.011, 0.016);
 
-    // 1. Huge bright cerulean/cobalt primary mass (upper-right sweeping down to lower-right)
+    // Drifting ambient orbs (exact reference palette, moody low-glare exposure)
     vec2 cBlueMain = vec2(
-      0.34 * aspect * 0.55 + sin(t * 0.62) * 0.14,
-      -0.08 + cos(t * 0.48) * 0.11
+      0.34 * aspect * 0.55 + sin(t * 0.58) * 0.14,
+      -0.08 + cos(t * 0.45) * 0.10
     );
     vec2 cBlueCorner = vec2(
-      0.66 * aspect * 0.55 + cos(t * 0.44 + 1.0) * 0.12,
-      -0.30 + sin(t * 0.52) * 0.09
+      0.68 * aspect * 0.55 + cos(t * 0.42 + 1.0) * 0.12,
+      -0.30 + sin(t * 0.50) * 0.08
     );
     vec2 cBlueArcTop = vec2(
-      0.16 * aspect * 0.55 + sin(t * 0.50 + 2.2) * 0.11,
-      0.30 + cos(t * 0.41) * 0.08
+      0.16 * aspect * 0.55 + sin(t * 0.48 + 2.2) * 0.11,
+      0.30 + cos(t * 0.39) * 0.08
     );
-
-    // 2. Signature warm eclipsed hollow pocket (carved into upper-center-right blue arc)
     vec2 cEclipse = vec2(
-      0.20 * aspect * 0.55 + sin(t * 0.38 + 0.6) * 0.09,
-      0.26 + cos(t * 0.46 + 0.3) * 0.07
+      0.20 * aspect * 0.55 + sin(t * 0.36 + 0.6) * 0.09,
+      0.26 + cos(t * 0.44 + 0.3) * 0.07
     );
-
-    // 3. Muted olive-sage glowing orb behind lower-center headline
     vec2 cSage = vec2(
-      -0.08 * aspect * 0.55 + cos(t * 0.46 + 1.7) * 0.14,
-      -0.36 + sin(t * 0.54 + 0.8) * 0.08
+      -0.08 * aspect * 0.55 + cos(t * 0.44 + 1.7) * 0.14,
+      -0.34 + sin(t * 0.52 + 0.8) * 0.08
     );
-
-    // 4. Secondary drifting icy-sky halo (left side, subtly enters/exits like slide 2)
     vec2 cSkyLeft = vec2(
-      -0.78 * aspect * 0.55 + sin(t * 0.36 + 2.9) * 0.16,
-      -0.02 + cos(t * 0.42 + 1.4) * 0.14
+      -0.78 * aspect * 0.55 + sin(t * 0.34 + 2.9) * 0.15,
+      -0.02 + cos(t * 0.40 + 1.4) * 0.13
     );
-
-    // 5. Subtle warm dusty-rose/mauve far-right rim glow (slide 2 detail)
     vec2 cMauve = vec2(
-      0.86 * aspect * 0.55 + sin(t * 0.31 + 4.0) * 0.09,
-      0.18 + cos(t * 0.39 + 2.1) * 0.13
+      0.86 * aspect * 0.55 + sin(t * 0.30 + 4.0) * 0.09,
+      0.18 + cos(t * 0.37 + 2.1) * 0.12
     );
 
-    // Field intensities
-    float fBlueMain   = softBlob(pw, cBlueMain,   vec2(0.56, 0.44), -0.35 + sin(t * 0.25) * 0.15, 1.45);
-    float fBlueCorner = softBlob(pw, cBlueCorner, vec2(0.50, 0.36),  0.18, 1.55);
+    float fBlueMain   = softBlob(pw, cBlueMain,   vec2(0.56, 0.44), -0.35 + sin(t * 0.24) * 0.14, 1.50);
+    float fBlueCorner = softBlob(pw, cBlueCorner, vec2(0.50, 0.36),  0.18, 1.60);
     float fBlueArc    = softBlob(pw, cBlueArcTop, vec2(0.46, 0.30), -0.22, 1.95);
     float fSage       = softBlob(pw, cSage,       vec2(0.32, 0.26),  0.20, 2.05);
     float fSkyLeft    = softBlob(pw, cSkyLeft,    vec2(0.36, 0.40),  0.10, 1.85);
     float fMauve      = softBlob(pw, cMauve,      vec2(0.28, 0.40), -0.15, 2.15);
 
-    // Soft glowing edge ring on left icy orb
     float dLeft = length((pw - cSkyLeft) / vec2(0.28, 0.31));
     float skyRim = exp(-pow((dLeft - 0.85) * 3.4, 2.0));
 
-    // Exact colors sampled from reference image
-    vec3 cobaltDeep  = vec3(0.08, 0.34, 0.72);
-    vec3 cerulean    = vec3(0.22, 0.58, 0.90);
-    vec3 skyBright   = vec3(0.48, 0.76, 0.93);
-    vec3 sageOlive   = vec3(0.40, 0.53, 0.46);
-    vec3 warmTaupe   = vec3(0.46, 0.39, 0.31);
-    vec3 darkBronze  = vec3(0.22, 0.16, 0.10);
-    vec3 dustyMauve  = vec3(0.60, 0.44, 0.52);
+    // Restrained moody cobalt, steel-cerulean, muted sage, taupe-bronze, dusty mauve
+    vec3 cobaltDeep  = vec3(0.055, 0.195, 0.415);
+    vec3 cerulean    = vec3(0.110, 0.295, 0.475);
+    vec3 skySoft     = vec3(0.210, 0.370, 0.485);
+    vec3 sageOlive   = vec3(0.185, 0.255, 0.220);
+    vec3 warmTaupe   = vec3(0.265, 0.215, 0.165);
+    vec3 darkBronze  = vec3(0.125, 0.088, 0.052);
+    vec3 dustyMauve  = vec3(0.320, 0.220, 0.270);
 
-    // Compose luminous hero layers
-    vec3 hero = vec3(0.008, 0.011, 0.016);
-    hero += cobaltDeep * clamp(fBlueMain * 1.15 + fBlueCorner * 0.95 + fBlueArc * 0.72, 0.0, 1.45);
-    hero += cerulean   * clamp(fBlueMain * 0.78 + fBlueCorner * 0.62 + fBlueArc * 0.35, 0.0, 1.25);
-    hero += skyBright  * clamp(pow(fBlueMain, 1.6) * 0.62 + fSkyLeft * 0.52 + skyRim * 0.38, 0.0, 1.0);
-    hero += sageOlive  * fSage * 0.85;
-    hero += dustyMauve * fMauve * 0.42;
+    col += cobaltDeep * clamp(fBlueMain * 1.05 + fBlueCorner * 0.88 + fBlueArc * 0.65, 0.0, 1.25);
+    col += cerulean   * clamp(fBlueMain * 0.56 + fBlueCorner * 0.45 + fBlueArc * 0.24, 0.0, 0.90);
+    col += skySoft    * clamp(pow(max(fBlueMain, 0.0), 1.8) * 0.34 + fSkyLeft * 0.38 + skyRim * 0.24, 0.0, 0.65);
+    col += sageOlive  * fSage * 0.72;
+    col += dustyMauve * fMauve * 0.36;
 
-    // Signature eclipsed warm taupe/bronze transition & dark espresso hollow core
+    // Signature eclipsed warm taupe/bronze ring & pitch-dark oval core
     float fBronzeRing = softBlob(pw, cEclipse + vec2(0.05, 0.02), vec2(0.30, 0.17), -0.18, 1.85);
     float fVoidCore   = softBlob(pw, cEclipse, vec2(0.18, 0.095), -0.20, 2.55);
     float fWarmHalo   = softBlob(pw, cEclipse + vec2(0.13, 0.02), vec2(0.22, 0.13), -0.12, 2.25);
 
-    hero = mix(hero, mix(darkBronze, warmTaupe, clamp(fWarmHalo * 1.25, 0.0, 1.0)), clamp(fBronzeRing * 0.86, 0.0, 0.88));
-    hero = mix(hero, vec3(0.018, 0.012, 0.008), clamp(fVoidCore * 0.98, 0.0, 0.98));
+    col = mix(col, mix(darkBronze, warmTaupe, clamp(fWarmHalo * 1.20, 0.0, 1.0)), clamp(fBronzeRing * 0.88, 0.0, 0.88));
+    col = mix(col, vec3(0.012, 0.009, 0.006), clamp(fVoidCore * 0.98, 0.0, 0.98));
 
-    // Subtle lift on upper-right rim behind the dark eclipse (exact cool sky halo)
     float upperRim = softBlob(pw, cEclipse + vec2(-0.08, -0.09), vec2(0.24, 0.10), -0.15, 2.8);
-    hero += skyBright * upperRim * 0.28;
+    col += skySoft * upperRim * 0.20;
 
-    // Dashboard palette (restrained dark matte emerald-teal so charts/maps pop sharply)
-    vec3 dash = vec3(0.020, 0.026, 0.024);
-    dash += vec3(0.04, 0.24, 0.19) * fBlueMain * 0.65;
-    dash += vec3(0.06, 0.30, 0.26) * fSage * 0.55;
-    dash += vec3(0.03, 0.14, 0.24) * fBlueCorner * 0.55;
-    dash += vec3(0.11, 0.09, 0.06) * fMauve * 0.28;
+    // Soft photographic shoulder so highlights never clip into glare behind white text
+    col = col / (1.0 + col * 0.62);
 
-    col = mix(hero, dash, u_mode);
-
-    // Tactile photographic film grain / stipple texture matching reference
-    float gSeed = floor(u_time * 12.0) * 0.41;
+    // Tactile photographic film grain / stipple texture
+    float gSeed = floor(u_time * 10.0) * 0.41;
     float g1 = hash21(gl_FragCoord.xy + gSeed);
     float g2 = hash21(gl_FragCoord.xy * 0.5 + gSeed * 1.3 + 27.1);
     float grain = (g1 * 0.62 + g2 * 0.38) - 0.5;
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    float grainStrength = mix(0.115, 0.038, u_mode);
-    col += grain * grainStrength * (0.28 + 1.25 * smoothstep(0.01, 0.48, luma));
+    col += grain * 0.072 * (0.30 + 1.10 * smoothstep(0.01, 0.38, luma));
 
-    // Soft tone curve so highlights stay creamy & blacks stay rich
-    col = clamp(col, 0.0, 1.0);
-    gl_FragColor = vec4(col, 1.0);
+    // Gentle edge vignette for editorial depth
+    float vig = smoothstep(1.42, 0.35, length((uv - 0.5) * vec2(1.12, 1.04)));
+    col *= mix(0.68, 1.0, vig);
+
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
 
@@ -168,13 +147,8 @@ function compileShader(gl, type, source) {
   return s;
 }
 
-export default function ShaderBackground({ mode = 'hero' }) {
+export default function ShaderBackground() {
   const canvasRef = useRef(null);
-  const modeRef = useRef(mode === 'dashboard' ? 1 : 0);
-
-  useEffect(() => {
-    modeRef.current = mode === 'dashboard' ? 1 : 0;
-  }, [mode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -217,7 +191,6 @@ export default function ShaderBackground({ mode = 'hero' }) {
 
     const uTime = gl.getUniformLocation(prog, 'u_time');
     const uRes = gl.getUniformLocation(prog, 'u_resolution');
-    const uMode = gl.getUniformLocation(prog, 'u_mode');
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -230,7 +203,6 @@ export default function ShaderBackground({ mode = 'hero' }) {
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let rafId = 0;
-    let modeMix = modeRef.current;
     const start = performance.now();
 
     const render = (now) => {
@@ -238,10 +210,8 @@ export default function ShaderBackground({ mode = 'hero' }) {
         rafId = requestAnimationFrame(render);
         return;
       }
-      modeMix += (modeRef.current - modeMix) * 0.08;
       gl.uniform1f(uTime, reduceMotion ? 0 : (now - start) * 0.001);
       gl.uniform2f(uRes, canvas.width, canvas.height);
-      gl.uniform1f(uMode, modeMix);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       rafId = requestAnimationFrame(render);
     };
@@ -260,11 +230,17 @@ export default function ShaderBackground({ mode = 'hero' }) {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-0 pointer-events-none select-none overflow-hidden ${
-        mode === 'dashboard' ? 'hv-shader-fallback-dash' : 'hv-shader-fallback-hero'
-      }`}
+      className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden hv-shader-fallback-hero"
     >
       <canvas ref={canvasRef} className="w-full h-full block pointer-events-none select-none" />
+      {/* Subtle dark veil so foreground text stays effortlessly readable at all times */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(4,6,9,0.22) 0%, rgba(4,6,9,0.10) 45%, rgba(4,6,9,0.34) 100%)',
+        }}
+      />
     </div>
   );
 }

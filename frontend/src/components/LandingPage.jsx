@@ -119,8 +119,8 @@ export default function LandingPage({
       {/* IMAGE 1 EDITORIAL HERO — Open dark canvas letting the live grainy drifting orbs breathe */}
       <section className="flex min-h-[calc(100dvh-110px)] flex-col justify-end pb-6 pt-16 sm:pb-10 lg:pb-12">
         <div className="space-y-6">
-          <div className="hv-hero-anim flex flex-wrap items-center gap-3 text-xs font-medium tracking-wide hv-muted">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-mono text-[#e8eeec] backdrop-blur-md">
+          <div className="hv-hero-anim flex flex-wrap items-center gap-3 text-xs font-medium tracking-wide text-[#c8d4d0]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#06090e]/60 px-3 py-1 text-[11px] font-mono text-[#eef4f2] backdrop-blur-md">
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{
@@ -130,14 +130,17 @@ export default function LandingPage({
               />
               {mlOnline ? 'Calibrated XGBoost v2 Online' : 'Physics Baseline Active'}
             </span>
-            <span className="text-[11px] opacity-80">
+            <span className="text-[11px] text-[#c2ceca]" style={{ textShadow: '0 1px 12px rgba(0,0,0,0.6)' }}>
               Open-Meteo ERA5-Land · Copernicus DEM GLO-90 · HiAVALDB
             </span>
           </div>
 
           {/* Signature Image 1 massive bold white headline + large circular white arrow button */}
           <div className="hv-hero-anim flex flex-wrap items-center gap-4 sm:gap-7">
-            <h1 className="font-display text-[clamp(3.2rem,9.2vw,7.4rem)] font-bold tracking-[-0.045em] leading-[0.94] text-[#f6f8f7]">
+            <h1
+              className="font-display text-[clamp(3.2rem,9.2vw,7.4rem)] font-bold tracking-[-0.045em] leading-[0.94] text-[#f8faf9]"
+              style={{ textShadow: '0 6px 36px rgba(0,0,0,0.45)' }}
+            >
               Avalanche Watch
             </h1>
             <button
@@ -153,7 +156,10 @@ export default function LandingPage({
 
           {/* Image 1 horizontal hairline divider row */}
           <div className="hv-hero-anim flex flex-col gap-4 border-t border-white/25 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="max-w-xl text-sm sm:text-[15px] leading-relaxed text-[#cfd8d5]">
+            <p
+              className="max-w-xl text-sm sm:text-[15px] leading-relaxed text-[#e0e8e6]"
+              style={{ textShadow: '0 2px 14px rgba(0,0,0,0.55)' }}
+            >
               Real-time Himalayan avalanche forecasting, Horn 3×3 terrain analysis, signed TreeSHAP explanations, and SWE-bounded snowmelt monitoring.
             </p>
 
@@ -186,50 +192,53 @@ export default function LandingPage({
           </div>
 
           {/* Crisp minimal telemetry strip */}
-          <div className="hv-hero-anim grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/10 pt-5 sm:grid-cols-4">
+          <div
+            className="hv-hero-anim grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/20 pt-5 sm:grid-cols-4"
+            style={{ textShadow: '0 1px 12px rgba(0,0,0,0.65)' }}
+          >
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#b4c3bf]">
                 Sectors Live
               </div>
-              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums hv-ink">
+              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#f8faf9]">
                 {villages.length || '—'}
               </div>
-              <div className="text-[11px] hv-muted">Himalayan corridors</div>
+              <div className="text-[11px] text-[#cdd8d5]">Himalayan corridors</div>
             </div>
 
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#b4c3bf]">
                 EAWS 3+ Alerts
               </div>
               <div
                 className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums"
-                style={{ color: alertCount > 0 ? '#f59e0b' : '#22c55e' }}
+                style={{ color: alertCount > 0 ? '#fbbf24' : '#4ade80' }}
               >
                 {villages.length ? alertCount : '—'}
               </div>
-              <div className="truncate text-[11px] hv-muted">
+              <div className="truncate text-[11px] text-[#cdd8d5]">
                 {highest ? `Peak: ${highest.name}` : 'Syncing feed'}
               </div>
             </div>
 
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#b4c3bf]">
                 OOF ROC-AUC
               </div>
-              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums hv-ink">
+              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#f8faf9]">
                 {cvAuc != null ? cvAuc.toFixed(3) : '—'}
               </div>
-              <div className="text-[11px] hv-muted">Leave-season-out CV</div>
+              <div className="text-[11px] text-[#cdd8d5]">Leave-season-out CV</div>
             </div>
 
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#b4c3bf]">
                 Verified Positives
               </div>
-              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums hv-ink">
+              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#f8faf9]">
                 {totalPos != null ? totalPos : '—'}
               </div>
-              <div className="text-[11px] hv-muted">HiAVALDB events</div>
+              <div className="text-[11px] text-[#cdd8d5]">HiAVALDB events</div>
             </div>
           </div>
         </div>

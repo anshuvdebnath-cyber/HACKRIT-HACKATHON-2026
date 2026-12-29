@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Mountain,
   RefreshCw,
   ShieldAlert,
   ChevronDown,
@@ -35,9 +34,8 @@ export default function Header({
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="hv-pill-white inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-bold tracking-tight cursor-pointer flex-shrink-0"
+            className="hv-pill-white inline-flex items-center rounded-full px-4 py-1 text-[12px] font-bold tracking-tight cursor-pointer flex-shrink-0"
           >
-            <Mountain className="w-3.5 h-3.5" />
             <span>HimVigil</span>
           </button>
 
@@ -72,22 +70,17 @@ export default function Header({
     <>
       <header className="sticky top-0 z-[100] w-full border-b border-white/[0.08] bg-[#070a09]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-          {/* Left: Brand */}
+          {/* Left: Clean text-only brand wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="flex items-center gap-2 flex-shrink-0 cursor-pointer text-left group"
+            className="flex flex-col flex-shrink-0 cursor-pointer text-left leading-none whitespace-nowrap"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-[#f4f7f6] transition group-hover:bg-white/[0.12]">
-              <Mountain className="w-4 h-4" />
+            <span className="font-display text-[19px] font-bold tracking-tight hv-ink">
+              HimVigil
             </span>
-            <span className="leading-none whitespace-nowrap">
-              <span className="font-display text-[17px] font-bold tracking-tight hv-ink">
-                himvigil<span style={{ color: '#22c55e' }}>&gt;</span>
-              </span>
-              <span className="block text-[9px] font-mono uppercase tracking-[0.14em] hv-dim mt-0.5">
-                command v2
-              </span>
+            <span className="text-[9px] font-mono uppercase tracking-[0.14em] hv-dim mt-0.5">
+              command v2
             </span>
           </button>
 
