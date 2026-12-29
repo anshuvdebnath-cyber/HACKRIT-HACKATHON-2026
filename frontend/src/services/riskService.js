@@ -9,11 +9,11 @@
  */
 
 export const EAWS_SCALE = [
-  { level: 1, label: 'Low', color: '#5d7052', bg: '#f4f7f2', text: '#384432', border: '#cbdcc4', brief: 'Generally favorable snowpack stability.' },
-  { level: 2, label: 'Moderate', color: '#b58d3d', bg: '#fbf7ee', text: '#75561f', border: '#e9d8b3', brief: 'Heightened avalanche danger on specific steep terrain.' },
-  { level: 3, label: 'Considerable', color: '#c18c5d', bg: '#fbf7f3', text: '#855435', border: '#ebd4bf', brief: 'Dangerous conditions on steep wind-loaded or wet slopes.' },
-  { level: 4, label: 'High', color: '#a85448', bg: '#fbf4f3', text: '#7b352b', border: '#f0cfca', brief: 'Very dangerous conditions; natural avalanches likely.' },
-  { level: 5, label: 'Very High', color: '#6f261f', bg: '#f7ecea', text: '#562a24', border: '#dfaba5', brief: 'Extraordinary situation; large destructive avalanches expected.' },
+  { level: 1, label: 'Low', color: '#16a34a', bg: 'rgba(22, 163, 74, 0.14)', text: '#166534', border: 'rgba(22, 163, 74, 0.35)', brief: 'Generally favorable snowpack stability.' },
+  { level: 2, label: 'Moderate', color: '#ca8a04', bg: 'rgba(202, 138, 4, 0.14)', text: '#854d0e', border: 'rgba(202, 138, 4, 0.35)', brief: 'Heightened avalanche danger on specific steep terrain.' },
+  { level: 3, label: 'Considerable', color: '#ea580c', bg: 'rgba(234, 88, 12, 0.14)', text: '#9a3412', border: 'rgba(234, 88, 12, 0.35)', brief: 'Dangerous conditions on steep wind-loaded or wet slopes.' },
+  { level: 4, label: 'High', color: '#dc2626', bg: 'rgba(220, 38, 38, 0.14)', text: '#991b1b', border: 'rgba(220, 38, 38, 0.35)', brief: 'Very dangerous conditions; natural avalanches likely.' },
+  { level: 5, label: 'Very High', color: '#7f1d1d', bg: 'rgba(127, 29, 29, 0.16)', text: '#7f1d1d', border: 'rgba(127, 29, 29, 0.4)', brief: 'Extraordinary situation; large destructive avalanches expected.' },
 ];
 
 export function getEawsMeta(eawsLevel = 1) {
@@ -24,11 +24,11 @@ export function getEawsMeta(eawsLevel = 1) {
 export function getRiskColor(levelOrEaws) {
   if (typeof levelOrEaws === 'number') return getEawsMeta(levelOrEaws).color;
   const s = String(levelOrEaws || '').toLowerCase();
-  if (s.includes('very')) return '#6f261f';
-  if (s.includes('high')) return '#a85448';
-  if (s.includes('considerable')) return '#c18c5d';
-  if (s.includes('moderate')) return '#b58d3d';
-  return '#5d7052';
+  if (s.includes('very')) return '#7f1d1d';
+  if (s.includes('high')) return '#dc2626';
+  if (s.includes('considerable')) return '#ea580c';
+  if (s.includes('moderate')) return '#ca8a04';
+  return '#16a34a';
 }
 
 export function classifyEawsLocal(score, snowDepthCm, slopeAngle) {

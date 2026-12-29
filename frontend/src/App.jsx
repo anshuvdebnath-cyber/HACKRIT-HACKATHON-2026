@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Header from './components/Header';
+import { NAV_ITEMS } from './components/navItems';
+import ShaderBackground from './components/ShaderBackground';
 import LandingPage from './components/LandingPage';
 import VillageMap from './components/VillageMap';
 import DangerBulletin from './components/DangerBulletin';
@@ -19,6 +21,13 @@ import {
 import { Mountain, Loader2, ServerOff } from 'lucide-react';
 
 export default function App() {
+  const [isDark, setIsDark] = useState(() => {
+    try {
+      return localStorage.getItem('himvigil-theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
   const [villages, setVillages] = useState([]);
   const [selectedVillageId, setSelectedVillageId] = useState(null);
   const [selectedDetail, setSelectedDetail] = useState(null);
@@ -28,8 +37,28 @@ export default function App() {
   const [apiOnline, setApiOnline] = useState(true);
   const [isEvaluatingCustom, setIsEvaluatingCustom] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
+  const [slideDir, setSlideDir] = useState('right');
+  const prevIdxRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem('himvigil-theme', isDark ? 'dark' : 'light');
+    } catch {
+      // ignore
+    }
+  }, [isDark]);
+
+  const navigateTab = useCallback((nextTab) => {
+    const nextIdx = Math.max(0, NAV_ITEMS.findIndex((n) => n.id === nextTab));
+    setSlideDir(nextIdx >= prevIdxRef.current ? 'right' : 'left');
+    prevIdxRef.current = nextIdx;
+    setActiveTab(nextTab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const loadAll = useCallback(async (force = false) => {
     const [vRes, mStatus, mCard] = await Promise.all([
@@ -109,10 +138,12 @@ export default function App() {
     null;
 
   return (
-    <div className="min-h-screen bg-[#f6f5f0] text-earth-900 flex flex-col font-sans selection:bg-terracotta-200">
+    <div className="relative flex min-h-dvh flex-col">
+      <ShaderBackground isDark={isDark} />
+
       <Header
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateTab}
         villages={villages}
         selectedVillageId={selectedVillageId}
         customLocation={customLocation}
@@ -128,133 +159,133 @@ export default function App() {
         modelStatus={modelStatus}
         isRefreshing={isRefreshing}
         onRefresh={handleRefresh}
+        isDark={isDark}
+        onToggleTheme={() => setIsDark((d) => !d)}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-10 space-y-5">
-        {activeTab === 'home' ? (
-          <LandingPage
-            villages={villages}
-            modelCard={modelCard}
-            modelStatus={modelStatus}
-            onNavigate={(tab) => {
-              setActiveTab(tab);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onSelectSector={(id) => {
-              setCustomLocation(null);
-              setSelectedVillageId(id);
-            }}
-          />
-        ) : loading ? (
-          <div className="flex flex-col items-center justify-center py-24 space-y-3">
-            <Loader2 className="w-8 h-8 animate-spin text-terracotta-600" />
-            <p className="font-heading text-sm text-earth-700">Connecting to HimVigil Telemetry & ML Engine…</p>
-          </div>
-        ) : !apiOnline && activeTab !== 'simulator' && activeTab !== 'safety' ? (
-          <div className="bg-white rounded-2xl border border-terracotta-300 shadow-sm p-8 text-center space-y-3 max-w-xl mx-auto my-12">
-            <ServerOff className="w-8 h-8 text-terracotta-600 mx-auto" />
-            <h2 className="font-heading text-lg font-bold text-earth-900">API Service Unreachable</h2>
-            <p className="text-xs text-earth-700 leading-relaxed">
-              Could not reach the backend API. Locally run <code className="font-mono bg-earth-100 px-1.5 py-0.5 rounded">npm run dev:all</code>, or open <b>What-If Lab</b> / <b>Safety & Log</b> while offline.
-            </p>
-            <div className="flex justify-center gap-2 pt-2">
-              <button onClick={handleRefresh} className="px-4 py-2 bg-terracotta-500 text-white rounded-lg text-xs font-bold cursor-pointer">
-                Retry
-              </button>
-              <button onClick={() => setActiveTab('simulator')} className="px-4 py-2 bg-earth-200 text-earth-900 rounded-lg text-xs font-bold cursor-pointer">
-                Open What-If Lab
-              </button>
+      <main className="mx-auto w-full max-w-7xl flex-1 overflow-x-clip px-4 pb-24 pt-7 sm:px-6 lg:px-8 lg:pb-10 lg:pt-9">
+        <div
+          key={activeTab}
+          className={slideDir === 'right' ? 'animate-slide-right' : 'animate-slide-left'}
+        >
+          {activeTab === 'home' ? (
+            <LandingPage
+              villages={villages}
+              modelCard={modelCard}
+              modelStatus={modelStatus}
+              onNavigate={navigateTab}
+              onSelectSector={(id) => {
+                setCustomLocation(null);
+                setSelectedVillageId(id);
+              }}
+            />
+          ) : loading ? (
+            <div className="glass-box flex flex-col items-center justify-center gap-3 py-24">
+              <Loader2 className="w-7 h-7 animate-spin ink-primary" />
+              <p className="text-sm font-medium ink-muted">Connecting to HimVigil telemetry & ML service…</p>
             </div>
-          </div>
-        ) : (
-          <>
-            {activeTab === 'map' && (
-              <div className="space-y-5">
-                {isEvaluatingCustom && (
-                  <div
-                    className="p-3 rounded-xl shadow-md flex items-center gap-2 text-xs"
-                    style={{ backgroundColor: '#26221c', color: '#faf8f5', border: '1px solid #4a3f34' }}
-                  >
-                    <Loader2 className="w-4 h-4 animate-spin" style={{ color: '#deb898' }} />
-                    <span>Computing Horn 3×3 DEM slope/aspect, 7-day rolling Open-Meteo history & live risk inference…</span>
-                  </div>
-                )}
+          ) : !apiOnline && activeTab !== 'simulator' && activeTab !== 'safety' ? (
+            <div className="glass-box mx-auto my-12 max-w-xl p-8 text-center space-y-3">
+              <ServerOff className="w-8 h-8 mx-auto ink-muted" />
+              <h2 className="font-display text-xl font-medium ink-primary">API Service Unreachable</h2>
+              <p className="text-xs leading-relaxed ink-muted">
+                Could not reach the backend API. Run <code className="font-mono px-1.5 py-0.5 rounded bg-black/10">npm run dev:all</code> locally, or explore <b>What-If</b> / <b>Safety</b> offline.
+              </p>
+              <div className="flex justify-center gap-2 pt-2">
+                <button type="button" onClick={handleRefresh} className="btn-accent rounded-full px-5 py-2 text-xs font-medium cursor-pointer">
+                  Retry
+                </button>
+                <button type="button" onClick={() => navigateTab('simulator')} className="glass-subtle rounded-full px-5 py-2 text-xs font-medium cursor-pointer">
+                  Open What-If
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {activeTab === 'map' && (
+                <>
+                  {isEvaluatingCustom && (
+                    <div className="glass-pill flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-medium">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Computing Horn 3×3 DEM slope/aspect, 7-day rolling Open-Meteo history & live inference…</span>
+                    </div>
+                  )}
 
-                <VillageMap
+                  <VillageMap
+                    villages={villages}
+                    selectedVillageId={selectedVillageId}
+                    customLocation={customLocation}
+                    onSelect={(id) => {
+                      setCustomLocation(null);
+                      setSelectedVillageId(id);
+                    }}
+                    onSelectCustom={(custom) => {
+                      setCustomLocation(custom);
+                      setIsEvaluatingCustom(false);
+                    }}
+                    onClearCustom={() => {
+                      setCustomLocation(null);
+                      setIsEvaluatingCustom(false);
+                    }}
+                    onEvaluatingCustom={(flag) => setIsEvaluatingCustom(Boolean(flag))}
+                  />
+
+                  {activeSector && (
+                    <section className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+                      <div className="lg:col-span-7 flex flex-col gap-5">
+                        <DangerBulletin village={activeSector} />
+                        <WeatherTerrainCards village={activeSector} />
+                      </div>
+                      <div className="lg:col-span-5">
+                        <ShapExplainabilityChart
+                          drivers={activeSector.shapDrivers || activeSector.topFactors || []}
+                          source={activeSector.source}
+                          baseValue={activeSector.shapBaseValue ?? 0}
+                          sectorName={activeSector.name}
+                        />
+                      </div>
+                    </section>
+                  )}
+
+                  {activeSector && (
+                    <MeteorogramChart
+                      series={activeSector.weather?.series72h || []}
+                      obsTime={activeSector.weather?.observationTime}
+                    />
+                  )}
+                </>
+              )}
+
+              {activeTab === 'matrix' && (
+                <ComparativeMatrix
                   villages={villages}
-                  selectedVillageId={selectedVillageId}
-                  customLocation={customLocation}
-                  onSelect={(id) => {
+                  onSelectVillage={(id) => {
                     setCustomLocation(null);
                     setSelectedVillageId(id);
                   }}
-                  onSelectCustom={(custom) => {
-                    setCustomLocation(custom);
-                    setIsEvaluatingCustom(false);
-                  }}
-                  onClearCustom={() => {
-                    setCustomLocation(null);
-                    setIsEvaluatingCustom(false);
-                  }}
-                  onEvaluatingCustom={(flag) => setIsEvaluatingCustom(Boolean(flag))}
+                  onSwitchToMap={() => navigateTab('map')}
                 />
+              )}
 
-                {activeSector && (
-                  <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                    <div className="lg:col-span-7 space-y-5 flex flex-col">
-                      <DangerBulletin village={activeSector} />
-                      <WeatherTerrainCards village={activeSector} />
-                    </div>
-                    <div className="lg:col-span-5 flex flex-col gap-5">
-                      <ShapExplainabilityChart
-                        drivers={activeSector.shapDrivers || activeSector.topFactors || []}
-                        source={activeSector.source}
-                        baseValue={activeSector.shapBaseValue ?? 0}
-                        sectorName={activeSector.name}
-                      />
-                    </div>
-                  </section>
-                )}
+              {activeTab === 'simulator' && <ScenarioSimulator baseVillage={activeSector} />}
 
-                {activeSector && (
-                  <MeteorogramChart
-                    series={activeSector.weather?.series72h || []}
-                    obsTime={activeSector.weather?.observationTime}
-                  />
-                )}
-              </div>
-            )}
+              {activeTab === 'safety' && <SafetyAndHistoryPanel />}
 
-            {activeTab === 'matrix' && (
-              <ComparativeMatrix
-                villages={villages}
-                onSelectVillage={(id) => {
-                  setCustomLocation(null);
-                  setSelectedVillageId(id);
-                }}
-                onSwitchToMap={() => setActiveTab('map')}
-              />
-            )}
-
-            {activeTab === 'simulator' && <ScenarioSimulator baseVillage={activeSector} />}
-
-            {activeTab === 'safety' && <SafetyAndHistoryPanel />}
-
-            {activeTab === 'model' && <ModelCardPanel />}
-          </>
-        )}
+              {activeTab === 'model' && <ModelCardPanel />}
+            </div>
+          )}
+        </div>
       </main>
 
-      <footer className="py-6 mt-10" style={{ backgroundColor: '#1c1813', color: '#c2b098', borderTop: '1px solid #352d24' }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-2 text-xs">
-          <div className="flex items-center space-x-2">
-            <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'rgba(193,140,93,0.2)', color: '#deb898' }}>
-              <Mountain className="w-3.5 h-3.5" />
-            </div>
-            <span className="font-display font-bold text-sm" style={{ color: '#faf8f5' }}>HimVigil v2.0</span>
+      {/* Glass footer matching OUTPOST-HACKATHON */}
+      <footer className="mx-auto w-full max-w-7xl px-4 pb-24 sm:px-6 lg:px-8 lg:pb-8">
+        <div className="glass-subtle flex flex-col items-center justify-between gap-2 rounded-2xl px-5 py-3.5 text-xs ink-muted sm:flex-row">
+          <div className="flex items-center gap-2 font-display text-sm font-medium ink-primary">
+            <Mountain className="w-4 h-4" />
+            HimVigil v2.0
           </div>
-          <p className="text-[11px] text-center md:text-right">
-            Prototype decision-support index · Data: Open-Meteo (ERA5-Land / Copernicus DEM GLO-90) & HiAVALDB · Not an official DGRE/NDMA/SLF warning.
+          <p className="text-center text-[11px] sm:text-right opacity-85">
+            Prototype decision-support index · Open-Meteo (ERA5-Land / Copernicus DEM GLO-90) &amp; HiAVALDB · Not an official DGRE/NDMA/SLF warning.
           </p>
         </div>
       </footer>

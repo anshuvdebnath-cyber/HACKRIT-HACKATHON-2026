@@ -40,27 +40,17 @@ export default function DangerBulletin({ village }) {
   const floodScore = Number(flood.score ?? 0);
   const calProbPct = aval.calibratedProbability != null ? Math.round(aval.calibratedProbability * 100) : null;
   const problems = Array.isArray(aval.problems) ? aval.problems : [];
-
   const isMl = village.source === 'xgboost-v2-calibrated';
-  const sourceLabel =
-    isMl
-      ? `XGBoost v${village.modelVersion || '2'} · Calibrated`
-      : village.source === 'marine-physics-guard' || village.source === 'sea-level-physics-guard'
-        ? 'Marine Physics Guard'
-        : 'Physics Baseline (ML Offline)';
+  const sourceLabel = isMl
+    ? `XGBoost v${village.modelVersion || '2'} · Calibrated`
+    : village.source === 'marine-physics-guard' || village.source === 'sea-level-physics-guard'
+      ? 'Marine Physics Guard'
+      : 'Physics Baseline';
 
-  // Circular SVG gauge metrics
   const radius = 42;
   const circ = 2 * Math.PI * radius;
   const avalOffset = circ - (Math.min(100, Math.max(0, avalScore)) / 100) * circ;
   const floodOffset = circ - (Math.min(100, Math.max(0, floodScore)) / 100) * circ;
-
-  const bannerStyle =
-    eaws.level >= 4
-      ? 'bg-clay-100/90 text-clay-900 border-clay-300'
-      : eaws.level === 3
-        ? 'bg-terracotta-100/90 text-terracotta-900 border-terracotta-300'
-        : 'bg-moss-100/90 text-moss-900 border-moss-300';
 
   const handleGenerateDispatch = async () => {
     if (village.isCustom) return;
@@ -87,104 +77,83 @@ export default function DangerBulletin({ village }) {
       `Primary Driver: ${advisory.primaryDriver}`,
       `Action: ${advisory.recommendedAction}`,
       `Issued: ${advisory.issuedAt}`,
-      `Note: Prototype decision-support advisory; verify with official DGRE/NDMA bulletins.`,
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // ignore clipboard errors
+      // ignore
     }
   };
 
   return (
-    <div className="bg-earth-50 rounded-2xl p-5 border border-earth-200 shadow-sm space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-earth-200 gap-2">
+    <div className="glass-box p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 gap-2 border-b border-current/10">
         <div>
-          <div className="flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-terracotta-600" />
-            <span className="text-xs font-bold text-terracotta-700 tracking-wider uppercase font-heading">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider ink-muted opacity-80">
+            <MapPin className="w-3.5 h-3.5" />
+            <span>
               {village.isCustom
                 ? `Custom GPS · ${village.lat?.toFixed(4)}°N, ${village.lng?.toFixed(4)}°E`
-                : `${village.region} · ${village.district} District`}
+                : `${village.region} · ${village.district}`}
             </span>
             {village.dgreZone && (
-              <span
-                className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                  village.dgreZone.includes('Red')
-                    ? 'bg-clay-100 text-clay-800 border-clay-300'
-                    : 'bg-terracotta-100 text-terracotta-800 border-terracotta-300'
-                }`}
-              >
+              <span className="glass-subtle rounded-full px-2 py-0.5 text-[10px] font-semibold">
                 {village.dgreZone}
               </span>
             )}
           </div>
-          <h2 className="font-heading text-xl sm:text-2xl font-bold text-earth-900 tracking-tight mt-0.5">
+          <h2 className="font-display text-xl sm:text-2xl font-medium ink-primary mt-0.5">
             {village.fullName || village.name}
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-          <span
-            className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border ${
-              isMl
-                ? 'bg-moss-100 text-moss-800 border-moss-300'
-                : 'bg-terracotta-100 text-terracotta-800 border-terracotta-300'
-            }`}
-          >
+          <span className="glass-subtle rounded-full px-2.5 py-1 text-[11px] font-mono font-medium inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: isMl ? '#16a34a' : '#d97706' }} />
             {sourceLabel}
           </span>
-          <span className="px-2.5 py-1 rounded-full text-xs bg-earth-200/90 text-earth-900 font-bold border border-earth-300 font-mono">
-            Alt: {village.elevation ?? '—'}m
+          <span className="glass-subtle rounded-full px-2.5 py-1 text-xs font-mono font-semibold">
+            {village.elevation ?? '—'} m
           </span>
         </div>
       </div>
 
-      {/* Circular Radial Gauges (restored HimVigil signature look!) */}
+      {/* Circular Glass Gauges */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {/* Avalanche Radial Gauge */}
-        <div className="bg-white rounded-xl p-4 border border-earth-200/90 shadow-sm flex items-center gap-4">
+        <div className="glass-subtle rounded-2xl p-4 flex items-center gap-4">
           <div className="relative w-24 h-24 flex-shrink-0 flex items-center justify-center">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r={radius} stroke="#e7e0d3" strokeWidth="9" fill="transparent" />
+              <circle cx="50" cy="50" r={radius} stroke="currentColor" strokeOpacity="0.14" strokeWidth="9" fill="transparent" />
               <circle
-                cx="50"
-                cy="50"
-                r={radius}
-                stroke={eaws.color}
-                strokeWidth="9"
-                strokeDasharray={circ}
-                strokeDashoffset={avalOffset}
-                strokeLinecap="round"
-                fill="transparent"
+                cx="50" cy="50" r={radius} stroke={eaws.color} strokeWidth="9"
+                strokeDasharray={circ} strokeDashoffset={avalOffset} strokeLinecap="round" fill="transparent"
                 style={{ transition: 'stroke-dashoffset 0.7s ease-in-out' }}
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
-              <span className="text-xl font-extrabold font-mono text-earth-900 leading-none tabular-nums">
+              <span className="text-xl font-mono font-semibold ink-primary leading-none tabular-nums">
                 {avalScore.toFixed(1)}
               </span>
-              <span className="text-[9px] font-bold uppercase tracking-wider text-earth-600 mt-0.5">
+              <span className="text-[9px] font-semibold uppercase tracking-wider ink-muted opacity-75 mt-0.5">
                 EAWS {eaws.level}/5
               </span>
             </div>
           </div>
 
           <div className="flex-1 min-w-0 space-y-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-earth-700 font-heading">
-              <Mountain className="w-3.5 h-3.5 text-terracotta-600" />
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ink-muted opacity-80">
+              <Mountain className="w-3.5 h-3.5" />
               Avalanche Danger
             </div>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-lg font-heading font-extrabold" style={{ color: eaws.color }}>
+              <span className="font-display text-xl font-semibold" style={{ color: eaws.color }}>
                 {eaws.label}
               </span>
               {calProbPct != null && (
-                <span className="text-[11px] font-mono text-earth-600 bg-earth-100 px-1.5 py-0.5 rounded">
-                  Prob {calProbPct}% · {Number(aval.terrainMultiplier ?? 0).toFixed(2)}× terrain
+                <span className="glass-subtle rounded-full px-2 py-0.5 text-[10px] font-mono">
+                  {calProbPct}% · {Number(aval.terrainMultiplier ?? 0).toFixed(2)}×
                 </span>
               )}
             </div>
@@ -194,11 +163,7 @@ export default function DangerBulletin({ village }) {
                   <span
                     key={p.type}
                     title={p.summary}
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
-                      p.severity === 'elevated'
-                        ? 'bg-clay-50 text-clay-800 border-clay-200'
-                        : 'bg-terracotta-50 text-terracotta-800 border-terracotta-200'
-                    }`}
+                    className="glass-subtle inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
                   >
                     <ProblemIcon type={p.type} />
                     {p.type}
@@ -209,29 +174,21 @@ export default function DangerBulletin({ village }) {
           </div>
         </div>
 
-        {/* Snowmelt / Flash Flood / GLOF Radial Gauge */}
-        <div className="bg-white rounded-xl p-4 border border-earth-200/90 shadow-sm flex items-center gap-4">
+        <div className="glass-subtle rounded-2xl p-4 flex items-center gap-4">
           <div className="relative w-24 h-24 flex-shrink-0 flex items-center justify-center">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r={radius} stroke="#e7e0d3" strokeWidth="9" fill="transparent" />
+              <circle cx="50" cy="50" r={radius} stroke="currentColor" strokeOpacity="0.14" strokeWidth="9" fill="transparent" />
               <circle
-                cx="50"
-                cy="50"
-                r={radius}
-                stroke={flood.color || '#5d7052'}
-                strokeWidth="9"
-                strokeDasharray={circ}
-                strokeDashoffset={floodOffset}
-                strokeLinecap="round"
-                fill="transparent"
+                cx="50" cy="50" r={radius} stroke={flood.color || '#16a34a'} strokeWidth="9"
+                strokeDasharray={circ} strokeDashoffset={floodOffset} strokeLinecap="round" fill="transparent"
                 style={{ transition: 'stroke-dashoffset 0.7s ease-in-out' }}
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
-              <span className="text-xl font-extrabold font-mono text-earth-900 leading-none tabular-nums">
+              <span className="text-xl font-mono font-semibold ink-primary leading-none tabular-nums">
                 {floodScore.toFixed(0)}
               </span>
-              <span className="text-[9px] font-bold uppercase tracking-wider text-earth-600 mt-0.5">
+              <span className="text-[9px] font-semibold uppercase tracking-wider ink-muted opacity-75 mt-0.5">
                 / 100
               </span>
             </div>
@@ -239,42 +196,42 @@ export default function DangerBulletin({ village }) {
 
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-center justify-between gap-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-earth-700 font-heading">
-                <Droplets className="w-3.5 h-3.5 text-terracotta-600" />
-                Snowmelt / GLOF Runoff
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ink-muted opacity-80">
+                <Droplets className="w-3.5 h-3.5" />
+                Snowmelt / GLOF
               </div>
               {village.isGlacialBasin && (
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-earth-100 text-earth-800 border border-earth-300">
-                  Glacial Basin
+                <span className="glass-subtle rounded-full px-2 py-0.5 text-[9px] font-semibold">
+                  Glacial
                 </span>
               )}
             </div>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-lg font-heading font-extrabold" style={{ color: flood.color || '#5d7052' }}>
+              <span className="font-display text-xl font-semibold" style={{ color: flood.color || '#16a34a' }}>
                 {flood.level || 'Low'}
               </span>
-              <span className="text-[11px] font-mono text-earth-600">
-                {Number(flood.effectiveWaterMm ?? 0).toFixed(1)} mm eff. ({Number(flood.snowmeltMm ?? 0).toFixed(1)} mm melt)
+              <span className="text-[11px] font-mono ink-muted opacity-80">
+                {Number(flood.effectiveWaterMm ?? 0).toFixed(1)} mm eff.
               </span>
             </div>
-            <p className="text-[11px] text-earth-700 leading-snug line-clamp-2">
-              {flood.details || 'Degree-day snowmelt bounded by actual snowpack water equivalent.'}
+            <p className="text-[11px] ink-muted opacity-85 leading-snug line-clamp-2">
+              {flood.details}
             </p>
           </div>
         </div>
       </div>
 
-      {/* EAWS 1–5 Danger Bar */}
+      {/* EAWS 1-5 Scale Bar */}
       <div className="grid grid-cols-5 gap-1.5">
         {EAWS_SCALE.map((tier) => {
           const active = tier.level === eaws.level;
           return (
             <div key={tier.level} className="space-y-1">
               <div
-                className={`h-2 rounded-full transition-all ${active ? 'opacity-100 ring-2 ring-offset-1 ring-earth-400' : 'opacity-30'}`}
-                style={{ backgroundColor: tier.color }}
+                className="h-2 rounded-full transition-all"
+                style={{ backgroundColor: tier.color, opacity: active ? 1 : 0.25 }}
               />
-              <div className={`text-[10px] text-center truncate ${active ? 'font-bold text-earth-900' : 'text-earth-600'}`}>
+              <div className={`text-[10px] text-center truncate ${active ? 'font-bold ink-primary' : 'ink-muted opacity-65'}`}>
                 {tier.level} · {tier.label}
               </div>
             </div>
@@ -282,21 +239,21 @@ export default function DangerBulletin({ village }) {
         })}
       </div>
 
-      {/* Advisory Banner + Dispatch Advisory Generator */}
-      <div className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${bannerStyle}`}>
+      {/* Advisory + Bulletin Generator */}
+      <div className="glass-subtle rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
           {eaws.level >= 4 ? (
-            <ShieldAlert className="w-5 h-5 flex-shrink-0 text-clay-700 mt-0.5" />
+            <ShieldAlert className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: eaws.color }} />
           ) : eaws.level === 3 ? (
-            <AlertTriangle className="w-5 h-5 flex-shrink-0 text-terracotta-700 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: eaws.color }} />
           ) : (
-            <CheckCircle className="w-5 h-5 flex-shrink-0 text-moss-700 mt-0.5" />
+            <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: eaws.color }} />
           )}
           <div>
-            <h4 className="text-xs font-heading font-extrabold uppercase tracking-wider mb-0.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider ink-primary mb-0.5">
               EAWS {eaws.level} ({eaws.label}) — Operational Advisory
             </h4>
-            <p className="text-xs font-medium leading-relaxed opacity-95">
+            <p className="text-xs leading-relaxed ink-muted opacity-90">
               {village.explanation || village.statusSummary}
             </p>
           </div>
@@ -304,9 +261,10 @@ export default function DangerBulletin({ village }) {
 
         {!village.isCustom && (
           <button
+            type="button"
             onClick={handleGenerateDispatch}
             disabled={loadingAdv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-earth-900 hover:bg-earth-800 text-earth-50 text-xs font-semibold flex-shrink-0 transition cursor-pointer disabled:opacity-60"
+            className="btn-accent inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium flex-shrink-0 cursor-pointer disabled:opacity-60"
           >
             {loadingAdv ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
             <span>Generate Bulletin</span>
@@ -314,31 +272,31 @@ export default function DangerBulletin({ village }) {
         )}
       </div>
 
-      {/* Generated SDRF/NDRF Dispatch Card */}
       {advisory && advisory.targetSector === (village.fullName || village.name) && (
-        <div className="bg-white rounded-xl border border-earth-300 p-4 space-y-2 shadow-sm">
-          <div className="flex items-center justify-between gap-2 border-b border-earth-100 pb-2">
+        <div className="glass-subtle rounded-2xl p-4 space-y-2">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-current/10">
             <div>
-              <span className="text-[10px] font-mono font-bold text-terracotta-700 uppercase">
+              <span className="text-[10px] font-mono font-semibold ink-muted opacity-75 uppercase">
                 Dispatch {advisory.dispatchId}
               </span>
-              <h5 className="text-sm font-bold text-earth-900">
-                Ready-to-Share Sector Bulletin — {advisory.targetSector}
+              <h5 className="font-display text-base font-medium ink-primary">
+                Sector Bulletin — {advisory.targetSector}
               </h5>
             </div>
             <button
+              type="button"
               onClick={handleCopyDispatch}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-earth-100 hover:bg-earth-200 text-earth-900 text-xs font-semibold cursor-pointer"
+              className="glass-subtle inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium cursor-pointer"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-moss-700" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? 'Copied' : 'Copy Text'}
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <p className="text-xs text-earth-800 font-medium leading-relaxed">
+          <p className="text-xs ink-primary leading-relaxed">
             <b>Action:</b> {advisory.recommendedAction}
           </p>
-          <p className="text-[11px] font-mono text-earth-700">
-            Weather: {advisory.weatherSummary} · Top Driver: {advisory.primaryDriver}
+          <p className="text-[11px] font-mono ink-muted opacity-85">
+            {advisory.weatherSummary} · Top Driver: {advisory.primaryDriver}
           </p>
         </div>
       )}
