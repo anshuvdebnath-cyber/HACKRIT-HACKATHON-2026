@@ -28,7 +28,7 @@ export default function ComparativeMatrix({ onInspectRegion }) {
 
   return (
     <div className="space-y-5">
-      <div className="hv-panel p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="hv-panel p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink">
             Himalayan Snow-Belt Regions
@@ -38,25 +38,25 @@ export default function ComparativeMatrix({ onInspectRegion }) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
+          <div className="relative w-full sm:w-auto">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 hv-dim" />
             <input
               type="text"
               placeholder="Search range..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="hv-input rounded-full pl-9 pr-4 py-1.5 text-xs w-44"
+              className="hv-input rounded-full pl-9 pr-4 py-2 sm:py-1.5 text-xs w-full sm:w-44"
             />
           </div>
 
-          <div className="hv-subtle rounded-full p-1 inline-flex flex-wrap gap-1">
+          <div className="hv-subtle hv-scroll-x rounded-full p-1 inline-flex max-w-full flex-nowrap sm:flex-wrap gap-1">
             {countries.map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => setCountryFilter(c)}
-                className={`rounded-full px-3 py-1 text-[11px] font-medium hv-color-smooth cursor-pointer ${
+                className={`rounded-full px-3 py-1.5 sm:py-1 text-[11px] font-medium whitespace-nowrap hv-color-smooth cursor-pointer ${
                   countryFilter === c ? 'hv-pill-white font-semibold' : 'hv-muted hover:text-[#F4F7FB]'
                 }`}
               >
@@ -76,7 +76,7 @@ export default function ComparativeMatrix({ onInspectRegion }) {
           {filtered.map((r) => (
             <div
               key={r.id}
-              className="hv-card hv-card-hover flex flex-col justify-between gap-4 p-5"
+              className="hv-card hv-card-hover flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-5"
               style={{ borderTop: '2px solid #3B82F6' }}
             >
               <div className="flex items-start justify-between gap-2">

@@ -89,7 +89,7 @@ export default function DangerBulletin({ village }) {
   };
 
   return (
-    <div className="hv-panel p-5 space-y-4">
+    <div className="hv-panel p-4 sm:p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 gap-2 border-b border-white/[0.08]">
         <div>
           <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider hv-dim">
@@ -126,8 +126,8 @@ export default function DangerBulletin({ village }) {
 
       {/* Thin-Stroke Obsidian Circular Gauges */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <div className="hv-card rounded-2xl p-4 flex items-center gap-4">
-          <div className="relative w-24 h-24 flex-shrink-0 flex items-center justify-center">
+        <div className="hv-card rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="relative w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 flex items-center justify-center">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r={radius} stroke="rgba(255,255,255,0.09)" strokeWidth="4" fill="transparent" />
               <circle
@@ -181,8 +181,8 @@ export default function DangerBulletin({ village }) {
           </div>
         </div>
 
-        <div className="hv-card rounded-2xl p-4 flex items-center gap-4">
-          <div className="relative w-24 h-24 flex-shrink-0 flex items-center justify-center">
+        <div className="hv-card rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="relative w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 flex items-center justify-center">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r={radius} stroke="rgba(255,255,255,0.09)" strokeWidth="4" fill="transparent" />
               <circle
@@ -247,7 +247,8 @@ export default function DangerBulletin({ village }) {
                 }}
               />
               <div className={`text-[10px] text-center truncate ${active ? 'font-semibold hv-ink' : 'hv-dim'}`}>
-                {tier.level} · {tier.label}
+                <span className="sm:hidden">L{tier.level}</span>
+                <span className="hidden sm:inline">{tier.level} · {tier.label}</span>
               </div>
             </div>
           );
@@ -279,7 +280,7 @@ export default function DangerBulletin({ village }) {
             type="button"
             onClick={handleGenerateDispatch}
             disabled={loadingAdv}
-            className="hv-pill-white inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold flex-shrink-0 cursor-pointer disabled:opacity-60"
+            className="hv-pill-white inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold flex-shrink-0 cursor-pointer disabled:opacity-60"
           >
             {loadingAdv ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
             <span>Generate Bulletin</span>

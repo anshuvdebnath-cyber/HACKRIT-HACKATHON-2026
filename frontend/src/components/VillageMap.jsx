@@ -143,30 +143,31 @@ export default function VillageMap({
   };
 
   return (
-    <div className="relative isolate z-0 w-full h-[400px] sm:h-[440px] lg:h-[470px] overflow-hidden rounded-2xl border border-white/[0.14] bg-[#05070B]/70 shadow-2xl">
+    <div className="relative isolate z-0 w-full h-[320px] sm:h-[420px] lg:h-[470px] overflow-hidden rounded-2xl border border-white/[0.14] bg-[#05070B]/70 shadow-2xl">
       {/* Clean minimal instruction pill */}
-      <div className="absolute top-3 left-3 z-[400] hidden sm:flex items-center gap-2 pointer-events-none">
-        <div className="hv-popover flex items-center gap-2 rounded-full px-3 py-1 text-[10px] font-medium hv-muted">
-          <Crosshair className="w-3.5 h-3.5 text-[#3B82F6]" />
-          <span className="hv-ink">Click any Himalayan peak or slope for live prediction</span>
+      <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-[400] flex items-center gap-2 pointer-events-none max-w-[calc(100%-4rem)]">
+        <div className="hv-popover flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 text-[10px] font-medium hv-muted">
+          <Crosshair className="w-3 h-3 sm:w-3.5 sm:h-3.5 flex-shrink-0 text-[#3B82F6]" />
+          <span className="hv-ink sm:hidden truncate">Tap peak to predict</span>
+          <span className="hv-ink hidden sm:inline">Click any Himalayan peak or slope for live prediction</span>
         </div>
       </div>
 
       {pinError && (
-        <div className="absolute top-12 left-3 z-[400] rounded-full border border-[#EF4444]/55 bg-[#05070B]/92 px-3 py-1 text-[11px] text-[#F4F7FB] shadow-md flex items-center gap-2">
-          <span>{pinError}</span>
-          <button type="button" onClick={() => setPinError(null)} className="font-bold cursor-pointer">×</button>
+        <div className="absolute top-12 left-2.5 right-14 sm:right-auto sm:left-3 z-[400] rounded-full border border-[#EF4444]/55 bg-[#05070B]/92 px-3 py-1 text-[11px] text-[#F4F7FB] shadow-md flex items-center justify-between gap-2">
+          <span className="truncate">{pinError}</span>
+          <button type="button" onClick={() => setPinError(null)} className="font-bold cursor-pointer flex-shrink-0">×</button>
         </div>
       )}
 
       {/* Centered Bottom Basemap Switcher (Topo default) */}
-      <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-[400] flex items-center gap-1 rounded-full hv-popover px-1.5 py-1 pointer-events-auto">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] flex items-center gap-0.5 sm:gap-1 rounded-full hv-popover px-1 sm:px-1.5 py-1 pointer-events-auto max-w-[calc(100%-1.5rem)]">
         {BASEMAPS.map((bm) => (
           <button
             key={bm.id}
             type="button"
             onClick={() => setBasemapId(bm.id)}
-            className={`px-3 py-1 text-[11px] font-medium rounded-full hv-color-smooth cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1 text-[11px] font-medium rounded-full hv-color-smooth cursor-pointer whitespace-nowrap ${
               basemapId === bm.id
                 ? 'hv-pill-white font-semibold'
                 : 'text-[#F4F7FB]/70 hover:text-[#F4F7FB]'
@@ -204,7 +205,7 @@ export default function VillageMap({
             icon={createPinIcon(pin.loading, pin.data?.avalancheRisk?.eawsLevel)}
           >
             <Popup>
-              <div className="min-w-[220px] text-xs space-y-2 hv-ink">
+              <div className="min-w-[180px] max-w-[240px] text-xs space-y-2 hv-ink">
                 {pin.loading ? (
                   <div className="py-3 flex items-center justify-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-[#3B82F6]" />

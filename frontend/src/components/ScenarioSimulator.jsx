@@ -105,12 +105,12 @@ export default function ScenarioSimulator({ baseVillage }) {
   return (
     <div className="space-y-5">
       {/* Simplified Header (removed Interactive Lab, XGBoost v2 badge, and SI subtitle) */}
-      <div className="hv-panel p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="hv-panel p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 sm:gap-4">
         <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink">
           What-If Scenario Simulator
         </h2>
 
-        <div className="hv-subtle rounded-full p-1 inline-flex flex-wrap items-center gap-1">
+        <div className="hv-subtle hv-scroll-x rounded-2xl sm:rounded-full p-1 inline-flex max-w-full flex-nowrap sm:flex-wrap items-center gap-1">
           {PRESETS.map((p) => (
             <button
               key={p.id}
@@ -119,7 +119,7 @@ export default function ScenarioSimulator({ baseVillage }) {
                 setActivePreset(p.id);
                 setParams(p.params);
               }}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium hv-color-smooth cursor-pointer ${
+              className={`rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap hv-color-smooth cursor-pointer ${
                 activePreset === p.id ? 'hv-pill-white font-semibold' : 'hv-muted hover:text-[#F4F7FB]'
               }`}
             >
@@ -132,15 +132,15 @@ export default function ScenarioSimulator({ baseVillage }) {
               setActivePreset(null);
               setParams(initFromBase());
             }}
-            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium hv-muted hover:text-[#F4F7FB] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap hv-muted hover:text-[#F4F7FB] cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" /> Reset
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-5 hv-panel p-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+        <div className="lg:col-span-5 hv-panel p-4 sm:p-5 space-y-4">
           <SliderRow label="Total Snowpack Depth" value={params.snow_depth_cm} display={`${params.snow_depth_cm} cm`} min={0} max={250} onChange={(v) => update('snow_depth_cm', v)} hint="0 cm = bare ground" />
           <SliderRow label="24h Fresh Snowfall" value={params.snowfall_24h_cm} display={`${params.snowfall_24h_cm} cm`} min={0} max={80} onChange={(v) => update('snowfall_24h_cm', v)} />
           <SliderRow label="72h Storm Loading" value={params.snowfall_72h_cm} display={`${params.snowfall_72h_cm} cm`} min={0} max={150} onChange={(v) => update('snowfall_72h_cm', v)} />
@@ -157,7 +157,7 @@ export default function ScenarioSimulator({ baseVillage }) {
             <select
               value={params.month}
               onChange={(e) => update('month', Number(e.target.value))}
-              className="hv-input rounded-full px-3 py-1 font-mono text-xs cursor-pointer"
+              className="hv-input min-h-[36px] rounded-full px-4 py-1 font-mono text-xs cursor-pointer"
             >
               {MONTHS.map((m, idx) => (
                 <option key={m} value={idx + 1} className="bg-[#05070B] text-[#F4F7FB]">

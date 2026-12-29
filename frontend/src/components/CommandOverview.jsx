@@ -10,8 +10,8 @@ function ThinRingGauge({ value = 0, max = 100, color = '#3B82F6', label, sublabe
   const offset = circ - (clamped / max) * circ;
 
   return (
-    <div className="flex flex-col items-center text-center gap-2.5 py-2">
-      <div className="relative h-24 w-24 flex items-center justify-center">
+    <div className="flex flex-col items-center text-center gap-2 py-1 sm:gap-2.5 sm:py-2 min-w-0">
+      <div className="relative h-20 w-20 sm:h-24 sm:w-24 flex items-center justify-center">
         <svg className="h-full w-full -rotate-90" viewBox="0 0 92 92">
           <circle cx="46" cy="46" r={radius} stroke="rgba(244,247,251,0.12)" strokeWidth="2.8" fill="none" />
           <circle
@@ -45,10 +45,10 @@ function ThinRingGauge({ value = 0, max = 100, color = '#3B82F6', label, sublabe
       <div className="space-y-0.5">
         <div className="text-[11px] font-medium hv-muted">{label}</div>
         <div className="flex items-baseline justify-center gap-1 font-mono leading-none">
-          <span className="text-3xl font-semibold hv-ink">
+          <span className="text-2xl sm:text-3xl font-semibold hv-ink">
             <AnimatedNumber value={clamped} decimals={0} />
           </span>
-          <span className="text-xs hv-dim">{unit}</span>
+          <span className="text-[11px] sm:text-xs hv-dim">{unit}</span>
         </div>
         {sublabel && (
           <div className="text-[10px] font-mono pt-0.5 hv-color-smooth" style={{ color }}>
@@ -171,10 +171,10 @@ export default function CommandOverview({
 
   return (
     <div className="hv-panel hv-command-wash overflow-hidden">
-      <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12 lg:p-6">
+      <div className="grid grid-cols-1 gap-4 p-4 sm:gap-5 sm:p-5 lg:grid-cols-12 lg:p-6">
         {/* LEFT RAIL */}
-        <div className="flex flex-col justify-between gap-6 lg:col-span-3">
-          <div className="flex items-start gap-3">
+        <div className="flex flex-col justify-between gap-5 sm:gap-6 lg:col-span-3 min-w-0">
+          <div className="flex items-start gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => onNavigate('home')}
@@ -183,11 +183,11 @@ export default function CommandOverview({
             >
               <ArrowLeft className="w-3.5 h-3.5" />
             </button>
-            <div className="min-w-0">
-              <h1 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight hv-ink leading-[1.08] truncate">
+            <div className="min-w-0 flex-1">
+              <h1 className="font-display text-xl sm:text-[26px] font-semibold tracking-tight hv-ink leading-[1.08] break-words">
                 <AnimatedWord text={activeSector?.region || 'Himalayan Range'} />
               </h1>
-              <p className="mt-1.5 text-[11px] font-mono hv-dim leading-snug">
+              <p className="mt-1 text-[11px] font-mono hv-dim leading-snug break-words">
                 {activeSector?.name || 'Select point'} · {obsLabel}
               </p>
               {activeSector && (
@@ -243,10 +243,10 @@ export default function CommandOverview({
         </div>
 
         {/* CENTER: Clean Topological Map */}
-        <div className="lg:col-span-6">{mapSlot}</div>
+        <div className="lg:col-span-6 min-w-0">{mapSlot}</div>
 
         {/* RIGHT RAIL: Actions + Smooth Ring Gauges */}
-        <div className="flex flex-col justify-between gap-5 lg:col-span-3">
+        <div className="flex flex-col justify-between gap-4 sm:gap-5 lg:col-span-3 min-w-0">
           <div className="flex flex-wrap items-center justify-start gap-2 lg:justify-end">
             <button
               type="button"
@@ -289,34 +289,38 @@ export default function CommandOverview({
 
           <div className="border-t border-white/[0.10] pt-3 text-center lg:text-right">
             <span className="text-[10px] font-mono hv-dim">
-              {w.weatherModel === 'ecmwf_ifs' ? 'ECMWF IFS · ~9 km' : 'Live forecast'}
+              {String(w.weatherModel || '').startsWith('ensemble')
+                ? `ECMWF + GFS + ICON${w.ensemble?.agreementPct != null ? ` · ${w.ensemble.agreementPct}% agree` : ''}`
+                : w.weatherModel === 'ecmwf_ifs'
+                  ? 'ECMWF IFS · ~9 km'
+                  : 'Live forecast'}
             </span>
           </div>
         </div>
       </div>
 
       {/* 4 Live Atmospheric Summary Cards */}
-      <div className="grid grid-cols-2 gap-3 border-t border-white/[0.10] bg-[#05070B]/40 p-5 sm:grid-cols-4 lg:p-6">
+      <div className="grid grid-cols-2 gap-2.5 border-t border-white/[0.10] bg-[#05070B]/40 p-4 sm:gap-3 sm:grid-cols-4 sm:p-5 lg:p-6">
         {QUICK_METRICS.map(({ label, sub, value, decimals, suffix, color, glowClass, icon: Icon }) => (
           <div
             key={label}
-            className={`${glowClass} flex flex-col justify-between rounded-2xl border border-white/[0.10] p-4 text-left hv-color-smooth`}
+            className={`${glowClass} flex min-w-0 flex-col justify-between rounded-2xl border border-white/[0.10] p-3 sm:p-4 text-left hv-color-smooth`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <span
                 className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg hv-color-smooth"
                 style={{ backgroundColor: `${color}22`, color }}
               >
                 <Icon className="w-3.5 h-3.5" />
               </span>
-              <span className="text-[11px] font-semibold hv-ink leading-tight">{label}</span>
+              <span className="text-[11px] font-semibold hv-ink leading-tight truncate">{label}</span>
             </div>
 
-            <div className="mt-5 space-y-0.5">
+            <div className="mt-4 sm:mt-5 space-y-0.5 min-w-0">
               <div className="text-[10px] hv-dim truncate">
                 <AnimatedWord text={sub} />
               </div>
-              <div className="font-mono text-2xl sm:text-3xl font-semibold leading-none hv-ink">
+              <div className="font-mono text-xl sm:text-2xl lg:text-3xl font-semibold leading-none hv-ink truncate">
                 <AnimatedNumber value={value} decimals={decimals} suffix={suffix || ''} />
               </div>
             </div>

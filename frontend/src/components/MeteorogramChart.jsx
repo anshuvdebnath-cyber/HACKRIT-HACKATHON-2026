@@ -134,13 +134,13 @@ export default function MeteorogramChart({ series = [], obsTime = null }) {
   };
 
   return (
-    <div className="hv-panel p-5 space-y-3">
+    <div className="hv-panel p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
             <Activity className="w-3.5 h-3.5 text-[#3B82F6]" /> 72-Hour Rolling Meteorogram
           </span>
-          <h3 className="font-display text-lg sm:text-xl font-semibold hv-ink mt-0.5">
+          <h3 className="font-display text-base sm:text-xl font-semibold hv-ink mt-0.5">
             Temperature, Snowfall &amp; Wind Trend
           </h3>
         </div>
@@ -150,7 +150,7 @@ export default function MeteorogramChart({ series = [], obsTime = null }) {
           </span>
         )}
       </div>
-      <div className="rounded-2xl border border-white/[0.10] bg-[#05070B]/65 p-3.5 h-[230px]">
+      <div className="rounded-2xl border border-white/[0.10] bg-[#05070B]/65 p-2 sm:p-3.5 h-[200px] sm:h-[230px]">
         <Chart type="bar" data={data} options={options} />
       </div>
     </div>

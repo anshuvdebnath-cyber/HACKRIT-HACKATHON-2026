@@ -13,12 +13,12 @@ import {
 
 function TelemetryCard({ icon: Icon, label, value, unit, sub }) {
   return (
-    <div className="hv-card rounded-2xl p-3.5 flex flex-col justify-between gap-1.5">
-      <div className="flex items-center justify-between gap-1 hv-dim">
+    <div className="hv-card rounded-2xl p-3 sm:p-3.5 flex min-w-0 flex-col justify-between gap-1.5">
+      <div className="flex items-center justify-between gap-1 hv-dim min-w-0">
         <span className="text-[11px] font-medium truncate">{label}</span>
         <Icon className="w-3.5 h-3.5 flex-shrink-0 text-[#3B82F6]" />
       </div>
-      <div className="text-lg font-mono font-semibold tabular-nums hv-ink leading-tight">
+      <div className="text-base sm:text-lg font-mono font-semibold tabular-nums hv-ink leading-tight truncate">
         {value}
         {unit && <span className="text-[11px] font-normal font-sans hv-dim ml-1">{unit}</span>}
       </div>
@@ -45,7 +45,7 @@ export default function WeatherTerrainCards({ village }) {
   const isCriticalSlope = village.slopeAngle >= 28 && village.slopeAngle <= 45;
 
   return (
-    <div className="hv-panel p-5 space-y-4">
+    <div className="hv-panel p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
         <div>
           <span className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">

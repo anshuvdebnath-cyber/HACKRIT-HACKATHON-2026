@@ -140,13 +140,13 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
   const totalPos = modelCard?.dataset_summary?.total_rows;
 
   return (
-    <div ref={rootRef} className="space-y-20 pb-14">
+    <div ref={rootRef} className="space-y-12 pb-10 sm:space-y-20 sm:pb-14">
       {/* MINIMAL EDITORIAL HERO */}
-      <section className="flex min-h-[calc(100dvh-110px)] flex-col justify-end pb-8 pt-16 sm:pb-12">
-        <div className="space-y-6">
-          <div className="hv-hero-anim flex flex-wrap items-center gap-4 sm:gap-7">
+      <section className="flex min-h-[calc(100svh-88px)] flex-col justify-end pb-6 pt-10 sm:min-h-[calc(100dvh-110px)] sm:pb-12 sm:pt-16">
+        <div className="space-y-4 sm:space-y-6">
+          <div className="hv-hero-anim flex flex-wrap items-center gap-3 sm:gap-7">
             <h1
-              className="font-display text-[clamp(3.2rem,9.2vw,7.6rem)] font-bold tracking-[-0.045em] leading-[0.94] text-[#F4F7FB]"
+              className="font-display text-[clamp(2.45rem,9.2vw,7.6rem)] font-bold tracking-[-0.045em] leading-[0.94] text-[#F4F7FB]"
               style={{ textShadow: '0 6px 36px rgba(5,7,11,0.5)' }}
             >
               Avalanche Watch
@@ -156,7 +156,7 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
               onClick={() => onNavigate('map')}
               aria-label="Open Risk Map"
               title="Open Risk Map"
-              className="group hv-pill-white inline-flex h-[clamp(3.4rem,6.6vw,5.6rem)] w-[clamp(3.4rem,6.6vw,5.6rem)] items-center justify-center rounded-full flex-shrink-0 cursor-pointer transition-transform duration-300 hover:scale-105"
+              className="group hv-pill-white inline-flex h-[clamp(3.1rem,6.6vw,5.6rem)] w-[clamp(3.1rem,6.6vw,5.6rem)] items-center justify-center rounded-full flex-shrink-0 cursor-pointer transition-transform duration-300 hover:scale-105"
             >
               <ArrowUpRight
                 className="h-[46%] w-[46%] text-[#05070B] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
@@ -165,9 +165,9 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
             </button>
           </div>
 
-          <div className="hv-hero-anim border-t border-white/25 pt-5">
+          <div className="hv-hero-anim border-t border-white/25 pt-4 sm:pt-5">
             <p
-              className="text-base sm:text-lg font-medium text-[#F4F7FB]/90"
+              className="text-sm sm:text-lg font-medium text-[#F4F7FB]/90"
               style={{ textShadow: '0 2px 14px rgba(5,7,11,0.55)' }}
             >
               Real-time Himalayan avalanche forecasting.
@@ -177,16 +177,16 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
       </section>
 
       {/* INTERACTIVE PIPELINE STRUCTURE DIAGRAM */}
-      <section className="hv-reveal space-y-6">
+      <section className="hv-reveal space-y-4 sm:space-y-6">
         <div>
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight hv-ink">
+          <h2 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight hv-ink">
             Engineered for scientific honesty
           </h2>
         </div>
 
-        <div className="hv-panel p-5 sm:p-8 space-y-6">
+        <div className="hv-panel p-4 sm:p-8 space-y-5 sm:space-y-6">
           {/* Connected horizontal stepped flow nodes */}
-          <div className="relative grid grid-cols-1 gap-3 md:grid-cols-4 md:gap-0">
+          <div className="relative grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 md:gap-0">
             {/* Animated connecting rail behind desktop nodes */}
             <div className="hidden md:block absolute left-[12.5%] right-[12.5%] top-7 h-[2px] bg-white/10">
               <div
@@ -243,7 +243,7 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
           {/* Interactive detail panel */}
           <div
             ref={stageDetailRef}
-            className="hv-card grid grid-cols-1 gap-6 p-6 md:grid-cols-12 md:items-center hv-color-smooth"
+            className="hv-card grid grid-cols-1 gap-5 p-4 sm:p-6 md:grid-cols-12 md:items-center md:gap-6 hv-color-smooth"
             style={{ borderColor: `${stage.accent}55` }}
           >
             <div className="md:col-span-5 space-y-2">
@@ -336,7 +336,7 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
       </section>
 
       {/* INTERACTIVE EAWS 5-LEVEL DANGER RATINGS */}
-      <section className="hv-reveal hv-panel p-6 sm:p-8 space-y-6">
+      <section className="hv-reveal hv-panel p-4 sm:p-8 space-y-5 sm:space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight hv-ink">
             EAWS 5-Level Danger Ratings
@@ -352,7 +352,7 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
         </div>
 
         {/* Clickable 5-segment spectrum bar with smooth Blue → White → Red transitions */}
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
           {EAWS_SCALE.map((t, idx) => {
             const selected = idx === activeEawsIdx;
             return (
@@ -360,7 +360,8 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
                 key={t.level}
                 type="button"
                 onClick={() => setActiveEawsIdx(idx)}
-                className="group flex flex-col gap-2 text-left cursor-pointer"
+                aria-label={`EAWS Level ${t.level} ${t.label}`}
+                className="group flex min-h-[44px] flex-col justify-center gap-2 text-left cursor-pointer"
               >
                 <div
                   className="h-3 rounded-full hv-color-smooth"
@@ -372,15 +373,16 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
                     transition: 'opacity 0.45s ease, box-shadow 0.5s ease, transform 0.35s cubic-bezier(0.22,1,0.36,1), background-color 0.5s ease',
                   }}
                 />
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center justify-center sm:justify-start gap-1.5">
                   <span
                     className="font-mono text-xs font-bold hv-color-smooth"
                     style={{ color: selected ? t.color : 'rgba(244,247,251,0.48)' }}
                   >
-                    {t.level}
+                    <span className="sm:hidden">L{t.level}</span>
+                    <span className="hidden sm:inline">{t.level}</span>
                   </span>
                   <span
-                    className={`text-xs truncate hv-color-smooth ${
+                    className={`hidden sm:inline text-xs truncate hv-color-smooth ${
                       selected ? 'font-semibold hv-ink' : 'hv-dim group-hover:hv-muted'
                     }`}
                   >
@@ -395,7 +397,7 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
         {/* Active Rating Live Detail Panel */}
         <div
           ref={eawsDetailRef}
-          className="hv-card p-6 space-y-5 hv-color-smooth"
+          className="hv-card p-4 sm:p-6 space-y-4 sm:space-y-5 hv-color-smooth"
           style={{
             borderColor: eaws.border,
             background: `radial-gradient(ellipse 70% 80% at 10% 0%, ${eaws.bg}, transparent 68%), rgba(5,7,11,0.68)`,

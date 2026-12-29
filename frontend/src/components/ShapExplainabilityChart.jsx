@@ -93,7 +93,7 @@ export default function ShapExplainabilityChart({
   };
 
   return (
-    <div className="hv-panel p-5 flex flex-col gap-4 h-full">
+    <div className="hv-panel p-4 sm:p-5 flex flex-col gap-4 h-full">
       <div className="pb-3 border-b border-white/[0.08] flex items-start justify-between gap-2">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
@@ -122,7 +122,7 @@ export default function ShapExplainabilityChart({
         </div>
       ) : (
         <>
-          <div className="rounded-2xl border border-white/[0.10] bg-[#05070B]/65 p-3.5 h-[270px]">
+          <div className="rounded-2xl border border-white/[0.10] bg-[#05070B]/65 p-2 sm:p-3.5 h-[240px] sm:h-[270px]">
             <Bar data={data} options={options} />
           </div>
 

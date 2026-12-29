@@ -213,10 +213,10 @@ export default function App() {
       />
 
       <main
-        className={`relative z-10 mx-auto w-full flex-1 overflow-x-clip px-4 sm:px-6 lg:px-8 ${
+        className={`relative z-10 mx-auto w-full flex-1 overflow-x-clip px-3 sm:px-6 lg:px-8 ${
           activeTab === 'home'
-            ? 'max-w-[1440px] pb-16 pt-2'
-            : 'max-w-[1480px] pb-24 pt-5 lg:pb-10 lg:pt-6'
+            ? 'max-w-[1440px] pb-12 pt-1 sm:pb-16 sm:pt-2'
+            : 'max-w-[1480px] pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:pt-5 lg:pb-10 lg:pt-6'
         }`}
       >
         <div ref={pageContainerRef}>
@@ -335,7 +335,13 @@ export default function App() {
       </main>
 
       {/* Clean minimal footer: HimVigil only */}
-      <footer className="relative z-10 mx-auto w-full max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8 lg:pb-8">
+      <footer
+        className={`relative z-10 mx-auto w-full max-w-[1480px] px-3 sm:px-6 lg:px-8 ${
+          activeTab === 'home'
+            ? 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+            : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8'
+        }`}
+      >
         <div className="flex items-center border-t border-white/[0.10] pt-4">
           <span className="font-display text-sm font-semibold hv-ink tracking-tight">
             HimVigil

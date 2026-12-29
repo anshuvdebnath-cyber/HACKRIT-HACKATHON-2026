@@ -199,7 +199,7 @@ export default function LiveFeedGraph({ activeSector = null, compact = false }) 
           : 'SYNCING';
 
   return (
-    <div ref={rootRef} className="hv-panel overflow-hidden p-5 space-y-4">
+    <div ref={rootRef} className="hv-panel overflow-hidden p-4 sm:p-5 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -229,7 +229,7 @@ export default function LiveFeedGraph({ activeSector = null, compact = false }) 
 
         <div className="flex flex-wrap items-center gap-2">
           {!compact && (
-            <div className="hv-subtle rounded-full p-1 inline-flex flex-wrap gap-1">
+            <div className="hv-subtle hv-scroll-x rounded-full p-1 inline-flex max-w-full flex-nowrap gap-1">
               {METRICS.map((m) => (
                 <button
                   key={m.id}

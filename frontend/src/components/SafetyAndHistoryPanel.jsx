@@ -45,7 +45,7 @@ export default function SafetyAndHistoryPanel() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 hv-panel p-6 space-y-4">
+        <div className="lg:col-span-7 hv-panel p-4 sm:p-6 space-y-4">
           <div className="pb-3 border-b border-white/[0.08]">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
               <CheckSquare className="w-3.5 h-3.5 text-[#3B82F6]" /> Field Preparedness
@@ -94,7 +94,7 @@ export default function SafetyAndHistoryPanel() {
         </div>
 
         <div className="lg:col-span-5 space-y-5">
-          <div className="hv-panel hv-glow-peak p-6 space-y-3">
+          <div className="hv-panel hv-glow-peak p-4 sm:p-6 space-y-3">
             <div className="pb-3 border-b border-white/[0.08]">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
                 <PhoneCall className="w-3.5 h-3.5 text-[#EF4444]" /> Emergency Response
@@ -105,12 +105,12 @@ export default function SafetyAndHistoryPanel() {
             </div>
             <div className="space-y-2">
               {HELPLINES.map((h) => (
-                <div key={h.org} className="hv-card rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div key={h.org} className="hv-card rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold hv-ink">{h.org}</div>
                     <div className="text-[11px] hv-dim">{h.note}</div>
                   </div>
-                  <span className="font-mono font-bold text-[11px] px-2.5 py-1 rounded-full flex-shrink-0 border border-[#EF4444]/55 bg-[#EF4444]/20 text-[#F4F7FB]">
+                  <span className="font-mono font-bold text-[11px] px-2.5 py-1 rounded-full self-start sm:self-auto flex-shrink-0 border border-[#EF4444]/55 bg-[#EF4444]/20 text-[#F4F7FB]">
                     {h.num}
                   </span>
                 </div>
@@ -118,7 +118,7 @@ export default function SafetyAndHistoryPanel() {
             </div>
           </div>
 
-          <div className="hv-panel p-6 space-y-2">
+          <div className="hv-panel p-4 sm:p-6 space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
               <ShieldAlert className="w-4 h-4 text-[#EF4444]" /> If Caught in a Slide
             </div>
@@ -132,7 +132,7 @@ export default function SafetyAndHistoryPanel() {
         </div>
       </div>
 
-      <div className="hv-panel p-6 space-y-4">
+      <div className="hv-panel p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
           <div>
             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
@@ -158,9 +158,9 @@ export default function SafetyAndHistoryPanel() {
             No logged evaluations yet. Visit the Risk Map to record live evaluations.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.10] bg-[#05070B]/55">
-            <table className="w-full text-left text-xs">
-              <thead className="text-[10px] font-mono uppercase font-semibold tracking-wider hv-dim border-b border-white/[0.08]">
+          <div className="hv-scroll-x rounded-2xl border border-white/[0.10] bg-[#05070B]/55">
+            <table className="w-full min-w-[600px] text-left text-xs">
+              <thead className="text-[10px] font-mono uppercase font-semibold tracking-wider hv-dim border-b border-white/[0.08] whitespace-nowrap">
                 <tr>
                   <th className="py-2.5 px-3">Timestamp</th>
                   <th className="py-2.5 px-3">Sector / Pin</th>

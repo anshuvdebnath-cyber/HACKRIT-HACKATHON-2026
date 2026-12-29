@@ -17,8 +17,8 @@ export default function Header({
   // Clean ultra-minimal Landing header: enlarged HimVigil heading top-left, no white pill, no right buttons
   if (isHome) {
     return (
-      <header className="sticky top-0 z-[100] w-full">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
+      <header className="sticky top-0 z-[100] w-full pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-4 sm:px-8 sm:py-5 lg:px-10">
           <button
             type="button"
             onClick={() => setActiveTab('home')}
@@ -35,8 +35,8 @@ export default function Header({
   // Dashboard single-row translucent command bar
   return (
     <>
-      <header className="sticky top-0 z-[100] w-full border-b border-white/[0.10] bg-[#05070B]/70 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-[100] w-full border-b border-white/[0.10] bg-[#05070B]/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-2.5 lg:px-8">
           <button
             type="button"
             onClick={() => setActiveTab('home')}
@@ -100,7 +100,7 @@ export default function Header({
                 disabled={isRefreshing}
                 aria-label="Sync telemetry"
                 title="Refresh telemetry"
-                className="hv-subtle-btn inline-flex items-center justify-center rounded-full w-8 h-8 cursor-pointer disabled:opacity-50"
+                className="hv-subtle-btn inline-flex items-center justify-center rounded-full w-9 h-9 sm:w-8 sm:h-8 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
               </button>
@@ -110,7 +110,8 @@ export default function Header({
               type="button"
               onClick={() => setDrawerOpen((o) => !o)}
               aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
-              className="hv-subtle-btn inline-flex items-center justify-center rounded-full w-8 h-8 lg:hidden cursor-pointer"
+              aria-expanded={drawerOpen}
+              className="hv-subtle-btn inline-flex items-center justify-center rounded-full w-9 h-9 lg:hidden cursor-pointer"
             >
               {drawerOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -118,7 +119,10 @@ export default function Header({
         </div>
 
         {drawerOpen && (
-          <nav className="hv-popover mx-4 mb-3 flex flex-col gap-1 rounded-2xl p-2.5 lg:hidden">
+          <nav
+            aria-label="Menu navigation"
+            className="hv-popover mx-3 mb-3 flex flex-col gap-1 rounded-2xl p-2 sm:mx-6 lg:hidden"
+          >
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
               return (
@@ -129,11 +133,11 @@ export default function Header({
                     setActiveTab(id);
                     setDrawerOpen(false);
                   }}
-                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium hv-color-smooth cursor-pointer ${
+                  className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium hv-color-smooth cursor-pointer ${
                     active ? 'hv-pill-white' : 'text-[#F4F7FB]/80 hover:bg-white/[0.06]'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 flex-shrink-0" />
                   <span>{label}</span>
                 </button>
               );
@@ -142,21 +146,30 @@ export default function Header({
         )}
       </header>
 
-      <nav aria-label="Mobile navigation" className="fixed inset-x-3 bottom-3 z-[100] lg:hidden">
-        <div className="hv-popover mx-auto grid max-w-md grid-cols-5 items-center gap-1 rounded-full p-1">
-          {NAV_ITEMS.filter((n) => n.mobile).map(({ id, label, icon: Icon }) => {
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-2.5 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-[100] sm:inset-x-4 lg:hidden"
+      >
+        <div className="hv-popover mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-full p-1">
+          {NAV_ITEMS.filter((n) => n.mobile).map(({ id, label, shortLabel, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
-                className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium hv-color-smooth cursor-pointer ${
-                  active ? 'hv-pill-white' : 'hv-muted'
+                onClick={() => {
+                  setActiveTab(id);
+                  setDrawerOpen(false);
+                }}
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[10px] font-medium hv-color-smooth cursor-pointer ${
+                  active ? 'hv-pill-white font-semibold' : 'hv-muted'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span className="truncate max-w-full px-1">{label}</span>
+                <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate max-w-full leading-tight">
+                  <span className="sm:hidden">{shortLabel || label}</span>
+                  <span className="hidden sm:inline">{label}</span>
+                </span>
               </button>
             );
           })}

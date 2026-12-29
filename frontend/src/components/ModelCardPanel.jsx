@@ -37,7 +37,7 @@ export default function ModelCardPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="hv-panel p-6 space-y-2">
+      <div className="hv-panel p-4 sm:p-6 space-y-2">
         <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink">
           {card.name}
         </h2>
@@ -46,37 +46,37 @@ export default function ModelCardPanel() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="hv-card hv-glow-low p-5 space-y-1">
-          <div className="text-xs hv-dim font-medium">Training Records</div>
-          <div className="text-3xl font-mono font-semibold hv-ink">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div className="hv-card hv-glow-low p-3.5 sm:p-5 space-y-1 min-w-0">
+          <div className="text-[11px] sm:text-xs hv-dim font-medium">Training Records</div>
+          <div className="text-2xl sm:text-3xl font-mono font-semibold hv-ink">
             <AnimatedNumber value={ds.total_rows} />
           </div>
-          <div className="text-[11px] hv-muted">Alpine snowpack days</div>
+          <div className="text-[10px] sm:text-[11px] hv-muted">Alpine snowpack days</div>
         </div>
 
-        <div className="hv-card hv-glow-mid p-5 space-y-1">
-          <div className="text-xs hv-dim font-medium">Considerable+ AUC</div>
-          <div className="text-3xl font-mono font-semibold text-[#3B82F6]">
+        <div className="hv-card hv-glow-mid p-3.5 sm:p-5 space-y-1 min-w-0">
+          <div className="text-[11px] sm:text-xs hv-dim font-medium">Considerable+ AUC</div>
+          <div className="text-2xl sm:text-3xl font-mono font-semibold text-[#3B82F6]">
             <AnimatedNumber value={mc.roc_auc_l3_plus != null ? mc.roc_auc_l3_plus * 100 : null} decimals={1} suffix="%" />
           </div>
-          <div className="text-[11px] hv-muted">High danger AUC {mc.roc_auc_l4_plus != null ? `${(mc.roc_auc_l4_plus * 100).toFixed(1)}%` : '—'}</div>
+          <div className="text-[10px] sm:text-[11px] hv-muted">High danger AUC {mc.roc_auc_l4_plus != null ? `${(mc.roc_auc_l4_plus * 100).toFixed(1)}%` : '—'}</div>
         </div>
 
-        <div className="hv-card hv-glow-high p-5 space-y-1">
-          <div className="text-xs hv-dim font-medium">Within ±1 EAWS Level</div>
-          <div className="text-3xl font-mono font-semibold hv-ink">
+        <div className="hv-card hv-glow-high p-3.5 sm:p-5 space-y-1 min-w-0">
+          <div className="text-[11px] sm:text-xs hv-dim font-medium">Within ±1 EAWS Level</div>
+          <div className="text-2xl sm:text-3xl font-mono font-semibold hv-ink">
             <AnimatedNumber value={mc.within_one_eaws_level != null ? mc.within_one_eaws_level * 100 : null} decimals={1} suffix="%" />
           </div>
-          <div className="text-[11px] hv-muted">Unseen future seasons</div>
+          <div className="text-[10px] sm:text-[11px] hv-muted">Unseen future seasons</div>
         </div>
 
-        <div className="hv-card hv-glow-peak p-5 space-y-1">
-          <div className="text-xs hv-dim font-medium">Zero-Shot Himalaya AUC</div>
-          <div className="text-3xl font-mono font-semibold text-[#EF4444]">
+        <div className="hv-card hv-glow-peak p-3.5 sm:p-5 space-y-1 min-w-0">
+          <div className="text-[11px] sm:text-xs hv-dim font-medium">Zero-Shot Himalaya AUC</div>
+          <div className="text-2xl sm:text-3xl font-mono font-semibold text-[#EF4444]">
             <AnimatedNumber value={hima?.zero_shot_roc_auc_expected_level != null ? hima.zero_shot_roc_auc_expected_level * 100 : null} decimals={1} suffix="%" />
           </div>
-          <div className="text-[11px] hv-muted">Unseen India/Nepal/Bhutan</div>
+          <div className="text-[10px] sm:text-[11px] hv-muted">Unseen India/Nepal/Bhutan</div>
         </div>
       </div>
 
@@ -85,9 +85,9 @@ export default function ModelCardPanel() {
           <div className="flex items-center gap-2 text-xs font-semibold hv-ink">
             <BarChart3 className="w-4 h-4 text-[#3B82F6]" /> Model Comparison
           </div>
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.10] bg-[#05070B]/55">
-            <table className="w-full text-xs text-left">
-              <thead className="text-[10px] font-mono uppercase tracking-wider hv-dim border-b border-white/[0.08]">
+          <div className="hv-scroll-x rounded-2xl border border-white/[0.10] bg-[#05070B]/55">
+            <table className="w-full min-w-[380px] text-xs text-left">
+              <thead className="text-[10px] font-mono uppercase tracking-wider hv-dim border-b border-white/[0.08] whitespace-nowrap">
                 <tr>
                   <th className="py-2.5 px-3">Model</th>
                   <th className="py-2.5 px-3">Accuracy</th>
