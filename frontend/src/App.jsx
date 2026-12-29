@@ -59,9 +59,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState(() =>
     typeof window !== 'undefined' ? resolveTabFromPath(window.location.pathname) : 'home'
   );
-  const [missingPath, setMissingPath] = useState(() =>
-    typeof window !== 'undefined' ? window.location.pathname : ''
-  );
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const bulletinRef = useRef(null);
@@ -73,7 +70,6 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      setMissingPath(window.location.pathname);
       setActiveTab(resolveTabFromPath(window.location.pathname));
     };
     window.addEventListener('popstate', onPopState);
@@ -235,21 +231,25 @@ export default function App() {
 
   const alertCount = (activeSector?.avalancheRisk?.eawsLevel ?? 1) >= 4 ? 1 : 0;
 
+  const isNotFound = activeTab === 'not-found';
+
   return (
     <div className="relative isolate flex min-h-dvh flex-col bg-[#05070B]">
       {/* Unified live-animated WebGL shader persistent across every page */}
       <ShaderBackground />
 
-      <Header
-        activeTab={activeTab}
-        setActiveTab={navigateTab}
-        customLocation={null}
-        onClearCustom={() => {}}
-        alertCount={alertCount}
-        isRefreshing={isRefreshing}
-        onRefresh={handleRefresh}
-        apiOnline={apiOnline}
-      />
+      {!isNotFound && (
+        <Header
+          activeTab={activeTab}
+          setActiveTab={navigateTab}
+          customLocation={null}
+          onClearCustom={() => {}}
+          alertCount={alertCount}
+          isRefreshing={isRefreshing}
+          onRefresh={handleRefresh}
+          apiOnline={apiOnline}
+        />
+      )}
 
       <main
         className={`relative z-10 mx-auto w-full flex-1 overflow-x-clip px-3 sm:px-6 lg:px-8 ${
@@ -260,11 +260,7 @@ export default function App() {
       >
         <div ref={pageContainerRef}>
           {activeTab === 'not-found' ? (
-            <NotFoundPage
-              missingPath={missingPath}
-              onGoHome={() => navigateTab('home')}
-              onOpenMap={() => navigateTab('map')}
-            />
+            <NotFoundPage onGoHome={() => navigateTab('home')} />
           ) : activeTab === 'home' ? (
             <LandingPage modelCard={modelCard} onNavigate={navigateTab} />
           ) : loading ? (
@@ -380,19 +376,21 @@ export default function App() {
       </main>
 
       {/* Clean minimal footer: HimVigil only */}
-      <footer
-        className={`relative z-10 mx-auto w-full max-w-[1480px] px-3 sm:px-6 lg:px-8 ${
-          activeTab === 'home'
-            ? 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
-            : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8'
-        }`}
-      >
-        <div className="flex items-center border-t border-white/[0.10] pt-4">
-          <span className="font-display text-sm font-semibold hv-ink tracking-tight">
-            HimVigil
-          </span>
-        </div>
-      </footer>
+      {!isNotFound && (
+        <footer
+          className={`relative z-10 mx-auto w-full max-w-[1480px] px-3 sm:px-6 lg:px-8 ${
+            activeTab === 'home'
+              ? 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+              : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8'
+          }`}
+        >
+          <div className="flex items-center border-t border-white/[0.10] pt-4">
+            <span className="font-display text-sm font-semibold hv-ink tracking-tight">
+              HimVigil
+            </span>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }
