@@ -27,6 +27,7 @@ __pycache__/
 # Runtime data
 backend/data/history.json
 ml-service/data/cache/
+ml-service/data/raw/
 
 # OS & editor junk
 .DS_Store

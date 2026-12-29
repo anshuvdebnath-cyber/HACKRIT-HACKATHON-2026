@@ -136,8 +136,8 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
     { scope: rootRef, dependencies: [activeEawsIdx] }
   );
 
-  const cvAuc = modelCard?.cv_benchmark_group_kfold?.xgboost_v2?.oof_roc_auc;
-  const totalPos = modelCard?.dataset_summary?.total_positives;
+  const cvAuc = modelCard?.test_metrics_multiclass?.roc_auc_l3_plus;
+  const totalPos = modelCard?.dataset_summary?.total_rows;
 
   return (
     <div ref={rootRef} className="space-y-20 pb-14">
@@ -304,7 +304,7 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
             <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-4 sm:grid-cols-4">
               <div>
                 <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
-                  Verified Events
+                  Training Records
                 </div>
                 <div className="mt-1 font-mono text-xl font-semibold hv-ink">
                   <AnimatedNumber value={totalPos} />
@@ -312,7 +312,7 @@ export default function LandingPage({ modelCard = null, onNavigate }) {
               </div>
               <div>
                 <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
-                  Cross-Val ROC-AUC
+                  L3+ ROC-AUC
                 </div>
                 <div className="mt-1 font-mono text-xl font-semibold text-[#3B82F6]">
                   <AnimatedNumber value={cvAuc} decimals={3} />

@@ -19,18 +19,18 @@ import {
   predictCustomCoordinate,
   fetchModelCard,
 } from './services/riskService';
-import verifiedData from './data/verifiedZones.json';
+import himalayaData from './data/himalayanRegions.json';
 import { Loader2, ServerOff } from 'lucide-react';
 
 gsap.registerPlugin(useGSAP);
 
-// Highest-support empirically verified cluster from HiAVALDB (no hardcoded village list)
-const TOP_VERIFIED = verifiedData.clusters?.[0] || {
-  lat: 38.4,
-  lng: 71.1,
-  country: 'Afghanistan',
-  events: 16,
-  elevation: 3500,
+// Default to Kashmir Himalaya (core Indian Himalayan snow-belt)
+const DEFAULT_REGION = himalayaData.regions?.[0] || {
+  lat: 34.03,
+  lng: 74.35,
+  name: 'Kashmir Himalaya',
+  country: 'India',
+  elevation: 3950,
 };
 
 export default function App() {
@@ -70,7 +70,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const loadDefaultVerified = useCallback(async (lat = TOP_VERIFIED.lat, lng = TOP_VERIFIED.lng, country = TOP_VERIFIED.country, events = TOP_VERIFIED.events) => {
+  const loadRegion = useCallback(async (lat = DEFAULT_REGION.lat, lng = DEFAULT_REGION.lng, name = DEFAULT_REGION.name, country = DEFAULT_REGION.country) => {
     try {
       const [data, mCard] = await Promise.all([
         predictCustomCoordinate(lat, lng),
@@ -81,12 +81,11 @@ export default function App() {
       setActiveSector({
         id: `coord-${lat.toFixed(3)}-${lng.toFixed(3)}`,
         name: `${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`,
-        fullName: `${country} (${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E)`,
-        region: country,
-        district: `${events} verified nearby events`,
+        fullName: `${name} (${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E)`,
+        region: name,
+        district: country,
         lat,
         lng,
-        verifiedEvents: events,
         isHighSupport: true,
         elevation: data.elevation,
         slopeAngle: data.slopeAngle,
@@ -118,7 +117,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      predictCustomCoordinate(TOP_VERIFIED.lat, TOP_VERIFIED.lng),
+      predictCustomCoordinate(DEFAULT_REGION.lat, DEFAULT_REGION.lng),
       fetchModelCard().catch(() => null),
     ])
       .then(([data, mCard]) => {
@@ -126,14 +125,13 @@ export default function App() {
         if (mCard) setModelCard(mCard);
         setApiOnline(true);
         setActiveSector({
-          id: `coord-${TOP_VERIFIED.lat.toFixed(3)}-${TOP_VERIFIED.lng.toFixed(3)}`,
-          name: `${TOP_VERIFIED.lat.toFixed(2)}°N, ${TOP_VERIFIED.lng.toFixed(2)}°E`,
-          fullName: `${TOP_VERIFIED.country} (${TOP_VERIFIED.lat.toFixed(3)}°N, ${TOP_VERIFIED.lng.toFixed(3)}°E)`,
-          region: TOP_VERIFIED.country,
-          district: `${TOP_VERIFIED.events} verified nearby events`,
-          lat: TOP_VERIFIED.lat,
-          lng: TOP_VERIFIED.lng,
-          verifiedEvents: TOP_VERIFIED.events,
+          id: `coord-${DEFAULT_REGION.lat.toFixed(3)}-${DEFAULT_REGION.lng.toFixed(3)}`,
+          name: `${DEFAULT_REGION.lat.toFixed(2)}°N, ${DEFAULT_REGION.lng.toFixed(2)}°E`,
+          fullName: `${DEFAULT_REGION.name} (${DEFAULT_REGION.lat.toFixed(3)}°N, ${DEFAULT_REGION.lng.toFixed(3)}°E)`,
+          region: DEFAULT_REGION.name,
+          district: DEFAULT_REGION.country,
+          lat: DEFAULT_REGION.lat,
+          lng: DEFAULT_REGION.lng,
           isHighSupport: true,
           elevation: data.elevation,
           slopeAngle: data.slopeAngle,
@@ -167,32 +165,32 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  // Unified 15-minute background refresh matching Open-Meteo cadence
+  // Unified 15-minute background refresh matching ECMWF IFS / Open-Meteo cadence
   useEffect(() => {
     const id = setInterval(() => {
       if (activeSector) {
-        loadDefaultVerified(
+        loadRegion(
           activeSector.lat,
           activeSector.lng,
           activeSector.region,
-          activeSector.verifiedEvents || 0
+          activeSector.district || 'Himalaya'
         );
       }
     }, 15 * 60 * 1000);
     return () => clearInterval(id);
-  }, [activeSector, loadDefaultVerified]);
+  }, [activeSector, loadRegion]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
     if (activeSector) {
-      await loadDefaultVerified(
+      await loadRegion(
         activeSector.lat,
         activeSector.lng,
         activeSector.region,
-        activeSector.verifiedEvents || 0
+        activeSector.district || 'Himalaya'
       );
     } else {
-      await loadDefaultVerified();
+      await loadRegion();
     }
     setIsRefreshing(false);
   };
@@ -317,10 +315,10 @@ export default function App() {
 
               {activeTab === 'matrix' && (
                 <ComparativeMatrix
-                  onInspectCluster={async (cluster) => {
+                  onInspectRegion={async (region) => {
                     navigateTab('map');
                     setIsEvaluating(true);
-                    await loadDefaultVerified(cluster.lat, cluster.lng, cluster.country, cluster.events);
+                    await loadRegion(region.lat, region.lng, region.name, region.country);
                     setIsEvaluating(false);
                   }}
                 />

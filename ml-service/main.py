@@ -29,8 +29,8 @@ ARTIFACTS_DIR = BASE_DIR / "artifacts"
 
 app = FastAPI(
     title="HimVigil ML Inference Service",
-    description="Calibrated XGBoost v2 avalanche hazard scoring with real TreeSHAP explainability",
-    version="2.0.0",
+    description="Multi-class XGBoost v3 EAWS avalanche hazard scoring with real TreeSHAP explainability",
+    version="3.0.0",
 )
 
 # Strict local CORS (no wildcard origin paired with allow_credentials=True)
@@ -72,6 +72,10 @@ class PredictRequest(BaseModel):
 
     snow_depth_cm: float = Field(default=0.0, ge=0, le=2000)
     snow_depth_chg_72h_cm: Optional[float] = Field(default=0.0, ge=-500, le=500)
+    swe_mm: Optional[float] = Field(default=None, ge=0, le=5000)
+    shortwave_wm2: Optional[float] = Field(default=None, ge=0, le=1500)
+    freezing_level_m: Optional[float] = Field(default=None, ge=-500, le=9000)
+    soil_temp_c: Optional[float] = Field(default=None, ge=-50, le=60)
 
     wind_mean_ms: float = Field(default=3.0, ge=0, le=100)
     wind_max_ms: Optional[float] = Field(default=None, ge=0, le=120)
@@ -114,7 +118,7 @@ def load_artifacts() -> bool:
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         calibrator = json.loads(cal_path.read_text(encoding="utf-8")) if cal_path.exists() else {}
         model_card = json.loads(card_path.read_text(encoding="utf-8")) if card_path.exists() else {}
-        print(f"[OK] Loaded HimVigil model artifacts from {ARTIFACTS_DIR} (v{schema.get('version', '?')})")
+        print(f"[OK] Loaded HimVigil model artifacts from {ARTIFACTS_DIR} (v{schema.get('model_version', schema.get('version', '?'))})")
         return True
     except Exception as exc:
         print(f"[ERR] Failed to load model artifacts: {exc}")
@@ -296,6 +300,16 @@ def build_feature_dict(req: PredictRequest) -> dict[str, float]:
     freeze_thaw = 1.0 if (t_max > 0.0 and t_min < -1.0) else 0.0
     rain_on_snow = r24 if sd >= 5.0 else 0.0
 
+    # Physical bulk density estimate for SWE (mm) when live API omits SWE:
+    # cold fresh snow ~180 kg/m3 -> dense spring pack ~320 kg/m3
+    est_density = float(np.clip(0.24 + max(-0.08, min(0.12, (t_mean + 4.0) * 0.012)), 0.14, 0.40))
+    swe_mm = float(req.swe_mm if req.swe_mm is not None else sd * est_density * 10.0)
+    sw_wm2 = float(
+        req.shortwave_wm2
+        if req.shortwave_wm2 is not None
+        else medians.get("shortwave_wm2", 120.0)
+    )
+
     m = int(np.clip(req.month, 1, 12))
     return {
         "temp_mean_c": t_mean,
@@ -314,13 +328,15 @@ def build_feature_dict(req: PredictRequest) -> dict[str, float]:
         "rain_72h_mm": r72,
         "snow_depth_cm": sd,
         "snow_depth_chg_72h_cm": float(req.snow_depth_chg_72h_cm or 0.0),
+        "swe_mm": swe_mm,
+        "shortwave_wm2": sw_wm2,
         "wind_mean_ms": w_mean,
         "wind_max_ms": w_max,
         "wind_gust_ms": w_gust,
         "wind_72h_max_ms": w_72_max,
         "freeze_thaw_flag": freeze_thaw,
         "rain_on_snow_idx": rain_on_snow,
-        "wind_slab_idx": wind_slab_idx,
+        "wind_slab_idx": min(500.0, sf24 * max(0.0, w_max - 5.0) / 10.0),
         "month_sin": math.sin(2.0 * math.pi * m / 12.0),
         "month_cos": math.cos(2.0 * math.pi * m / 12.0),
     }
@@ -345,7 +361,7 @@ def health() -> dict[str, Any]:
     return {
         "status": "online",
         "service": "HimVigil ML Inference Service",
-        "version": schema.get("version", "2.0.0"),
+        "version": schema.get("model_version", schema.get("version", "3.0.0")),
         "model_loaded": booster is not None,
         "model_family": model_card.get("model_family", "none"),
         "features_count": len(schema.get("features", [])),
@@ -405,16 +421,39 @@ def predict(req: PredictRequest) -> dict[str, Any]:
         vec = np.array([[f.get(name, 0.0) for name in feat_names]], dtype=np.float32)
         dmat = xgb.DMatrix(vec, feature_names=feat_names)
 
-        raw_prob = float(np.clip(booster.predict(dmat)[0], 0.0, 1.0))
-        cal_prob = apply_calibration(raw_prob)
-        source = "xgboost-v2-calibrated"
+        is_multiclass = schema.get("objective") == "multi:softprob" or int(schema.get("num_class", 1)) > 2
+        if is_multiclass:
+            pred_arr = np.asarray(booster.predict(dmat))[0]
+            # Expected EAWS danger level in [1..4] from 4-class softprob (L1, L2, L3, L4+)
+            exp_level = float(np.dot(pred_arr, np.array([1.0, 2.0, 3.0, 4.0], dtype=float)))
+            raw_prob = float(np.clip((exp_level - 1.0) / 3.0, 0.0, 1.0))
+            cal_prob = float(np.clip(float(pred_arr[2] + pred_arr[3]) if len(pred_arr) >= 4 else raw_prob, 0.0, 1.0))
+            # Extreme Level 5 escalation rule (SLF/EAWS storm criterion)
+            if len(pred_arr) >= 4 and pred_arr[3] >= 0.72 and (f["snowfall_72h_cm"] >= 75.0 or f["snowfall_24h_cm"] >= 45.0 or f["rain_on_snow_idx"] >= 30.0):
+                raw_prob = max(raw_prob, 0.90)
+            source = "xgboost-v3-eaws"
 
-        # REAL signed TreeSHAP log-odds contributions from XGBoost (never distorted!)
-        contribs = booster.predict(dmat, pred_contribs=True)[0]
-        feat_contribs = contribs[: len(feat_names)]
-        base_value = float(contribs[len(feat_names)])
+            # Signed multi-class TreeSHAP combined for Considerable+ (classes 2 & 3) log-odds
+            contribs = np.asarray(booster.predict(dmat, pred_contribs=True))[0]
+            if contribs.ndim == 2 and contribs.shape[0] >= 4:
+                # Contrast elevated danger (L3+L4+) vs low/moderate (L1+L2)
+                signed = (contribs[2, : len(feat_names)] + contribs[3, : len(feat_names)]) - 0.5 * (
+                    contribs[0, : len(feat_names)] + contribs[1, : len(feat_names)]
+                )
+                feat_contribs = signed
+                base_value = float((contribs[2, len(feat_names)] + contribs[3, len(feat_names)]))
+            else:
+                feat_contribs = contribs[: len(feat_names)]
+                base_value = float(contribs[len(feat_names)])
+        else:
+            raw_prob = float(np.clip(booster.predict(dmat)[0], 0.0, 1.0))
+            cal_prob = apply_calibration(raw_prob)
+            source = "xgboost-v2-calibrated"
+            contribs = booster.predict(dmat, pred_contribs=True)[0]
+            feat_contribs = contribs[: len(feat_names)]
+            base_value = float(contribs[len(feat_names)])
+
         total_abs = float(np.sum(np.abs(feat_contribs))) or 1.0
-
         for idx, name in enumerate(feat_names):
             sv = float(feat_contribs[idx])
             shap_drivers.append({
@@ -464,8 +503,9 @@ def predict(req: PredictRequest) -> dict[str, Any]:
                 f"no avalanche fuel present. {terrain_note}"
             )
     else:
-        # Combine calibrated weather-snowpack release probability with physical terrain factor
-        final_prob = float(np.clip(cal_prob * t_mult, 0.005, 0.99))
+        # Combine calibrated expected-danger score (raw_prob) with physical terrain factor
+        base_index = raw_prob if source == "xgboost-v3-eaws" else cal_prob
+        final_prob = float(np.clip(base_index * t_mult, 0.005, 0.99))
         # Guard against NaN/Inf in edge cases
         if not math.isfinite(final_prob):
             final_prob = 0.0

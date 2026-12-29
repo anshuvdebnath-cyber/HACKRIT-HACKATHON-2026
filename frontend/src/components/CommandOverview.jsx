@@ -1,8 +1,7 @@
 import React from 'react';
-import { ArrowLeft, ShieldCheck, Activity, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Mountain, Wind, Thermometer, Droplets } from 'lucide-react';
 import { getEawsMeta } from '../services/riskService';
 import { AnimatedNumber, AnimatedWord } from './SmoothValue';
-import verifiedData from '../data/verifiedZones.json';
 
 function ThinRingGauge({ value = 0, max = 100, color = '#3B82F6', label, sublabel, unit = '/100' }) {
   const radius = 38;
@@ -80,7 +79,7 @@ function SpikeHistogram({ values = [], label, unit, accent = '#3B82F6' }) {
       <div className="text-[11px] font-medium hv-ink/90">{label}</div>
       {bars.length === 0 ? (
         <div className="flex h-16 items-center justify-center rounded-xl border border-dashed border-white/10 text-[10px] hv-dim">
-          Select a verified zone on map
+          Click map to inspect
         </div>
       ) : (
         <>
@@ -127,53 +126,51 @@ export default function CommandOverview({
     ? String(w.observationTime).replace('T', ' ').slice(0, 16)
     : 'Awaiting telemetry';
 
-  const totalClusters = verifiedData.clusters?.length || 0;
-  const totalPositives = verifiedData.totalPositives || 0;
-
-  const STATUS_CARDS = [
+  const QUICK_METRICS = [
     {
-      label: 'Verified Zones',
-      sub: 'High-support clusters',
-      value: totalClusters,
+      label: 'Snowpack Depth',
+      sub: w.snow_depth_chg_72h_cm != null ? `72h Δ ${w.snow_depth_chg_72h_cm >= 0 ? '+' : ''}${w.snow_depth_chg_72h_cm} cm` : 'Active pack',
+      value: w.snow_depth_cm ?? null,
       decimals: 0,
+      suffix: ' cm',
       color: '#3B82F6',
       glowClass: 'hv-glow-low',
-      icon: ShieldCheck,
+      icon: Mountain,
     },
     {
-      label: 'Training Events',
-      sub: 'Exact-date positives',
-      value: totalPositives,
-      decimals: 0,
+      label: 'Wind Speed',
+      sub: `Peak 72h: ${w.wind_72h_max_ms ?? 0} m/s`,
+      value: w.wind_speed_ms ?? null,
+      decimals: 1,
+      suffix: ' m/s',
       color: '#60A5FA',
       glowClass: 'hv-glow-mid',
-      icon: Activity,
+      icon: Wind,
     },
     {
-      label: 'Release Prob.',
-      sub: activeSector?.region || 'Selected coordinate',
-      value: aval.calibratedProbability != null ? aval.calibratedProbability * 100 : null,
+      label: 'Freezing Level',
+      sub: w.soil_temp_c != null ? `Soil base ${w.soil_temp_c}°C` : '0°C altitude',
+      value: w.freezing_level_m ?? null,
       decimals: 0,
-      suffix: '%',
+      suffix: ' m',
       color: '#F4F7FB',
       glowClass: 'hv-glow-high',
-      icon: AlertTriangle,
+      icon: Thermometer,
     },
     {
-      label: 'Danger Level',
-      sub: eaws.label,
-      value: activeSector ? eaws.level : null,
-      decimals: 0,
-      suffix: '/5',
-      color: eaws.color,
-      glowClass: eaws.level >= 4 ? 'hv-glow-peak' : 'hv-glow-mid',
-      icon: ShieldAlert,
+      label: 'Snowmelt / Runoff',
+      sub: flood.level || 'Low',
+      value: flood.effectiveWaterMm ?? 0,
+      decimals: 1,
+      suffix: ' mm',
+      color: Number(flood.score ?? 0) >= 60 ? '#EF4444' : '#3B82F6',
+      glowClass: Number(flood.score ?? 0) >= 60 ? 'hv-glow-peak' : 'hv-glow-mid',
+      icon: Droplets,
     },
   ];
 
   return (
     <div className="hv-panel hv-command-wash overflow-hidden">
-      {/* 3-Column Command View */}
       <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12 lg:p-6">
         {/* LEFT RAIL */}
         <div className="flex flex-col justify-between gap-6 lg:col-span-3">
@@ -188,10 +185,10 @@ export default function CommandOverview({
             </button>
             <div className="min-w-0">
               <h1 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight hv-ink leading-[1.08] truncate">
-                <AnimatedWord text={activeSector?.region || 'Validated Zone'} />
+                <AnimatedWord text={activeSector?.region || 'Himalayan Range'} />
               </h1>
               <p className="mt-1.5 text-[11px] font-mono hv-dim leading-snug">
-                {activeSector?.name || 'Click map'} · {obsLabel}
+                {activeSector?.name || 'Select point'} · {obsLabel}
               </p>
               {activeSector && (
                 <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#05070B]/55 px-2.5 py-0.5 text-[10px] font-mono hv-muted">
@@ -222,13 +219,13 @@ export default function CommandOverview({
 
           <div className="grid grid-cols-2 gap-2 border-t border-white/[0.10] pt-3 font-mono text-[11px]">
             <div>
-              <span className="block font-sans text-[10px] hv-dim">Snowpack</span>
+              <span className="block font-sans text-[10px] hv-dim">24h Snow</span>
               <span className="font-semibold hv-ink">
-                <AnimatedNumber value={w.snow_depth_cm ?? 0} decimals={0} suffix=" cm" />
+                <AnimatedNumber value={w.snowfall_24h_cm ?? 0} decimals={1} suffix=" cm" />
               </span>
             </div>
             <div>
-              <span className="block font-sans text-[10px] hv-dim">Temp</span>
+              <span className="block font-sans text-[10px] hv-dim">Air Temp</span>
               <span className="font-semibold hv-ink">
                 {w.temperature != null ? (
                   <AnimatedNumber
@@ -245,7 +242,7 @@ export default function CommandOverview({
           </div>
         </div>
 
-        {/* CENTER: Topological Map with Verified Zones Only */}
+        {/* CENTER: Clean Topological Map */}
         <div className="lg:col-span-6">{mapSlot}</div>
 
         {/* RIGHT RAIL: Actions + Smooth Ring Gauges */}
@@ -263,7 +260,7 @@ export default function CommandOverview({
               onClick={() => onNavigate('matrix')}
               className="hv-pill-dark rounded-full px-3.5 py-1.5 text-[11px] font-medium cursor-pointer"
             >
-              Sectors
+              Regions
             </button>
             <button
               type="button"
@@ -292,17 +289,15 @@ export default function CommandOverview({
 
           <div className="border-t border-white/[0.10] pt-3 text-center lg:text-right">
             <span className="text-[10px] font-mono hv-dim">
-              {activeSector?.isHighSupport
-                ? 'High-support training zone'
-                : 'Low-data region estimate'}
+              {w.weatherModel === 'ecmwf_ifs' ? 'ECMWF IFS · ~9 km' : 'Live forecast'}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Full-width 4 Summary Cards (360° View by Sectors removed!) */}
+      {/* 4 Live Atmospheric Summary Cards */}
       <div className="grid grid-cols-2 gap-3 border-t border-white/[0.10] bg-[#05070B]/40 p-5 sm:grid-cols-4 lg:p-6">
-        {STATUS_CARDS.map(({ label, sub, value, decimals, suffix, color, glowClass, icon: Icon }) => (
+        {QUICK_METRICS.map(({ label, sub, value, decimals, suffix, color, glowClass, icon: Icon }) => (
           <div
             key={label}
             className={`${glowClass} flex flex-col justify-between rounded-2xl border border-white/[0.10] p-4 text-left hv-color-smooth`}

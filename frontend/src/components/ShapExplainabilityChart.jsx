@@ -17,7 +17,7 @@ export default function ShapExplainabilityChart({
   baseValue = 0,
   sectorName = '',
 }) {
-  const isRealShap = source === 'xgboost-v2-calibrated';
+  const isRealShap = String(source || '').startsWith('xgboost-');
   const topDrivers = [...drivers].slice(0, 9);
   const hasNegative = topDrivers.some((d) => Number(d.shap ?? 0) < 0);
   const maxAbs = Math.max(0.25, ...topDrivers.map((d) => Math.abs(Number(d.shap ?? d.importance ?? 0))));

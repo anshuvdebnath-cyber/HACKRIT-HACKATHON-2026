@@ -41,9 +41,9 @@ export default function DangerBulletin({ village }) {
   const floodScore = Number(flood.score ?? 0);
   const calProbPct = aval.calibratedProbability != null ? Math.round(aval.calibratedProbability * 100) : null;
   const problems = Array.isArray(aval.problems) ? aval.problems : [];
-  const isMl = village.source === 'xgboost-v2-calibrated';
+  const isMl = String(village.source || '').startsWith('xgboost-');
   const sourceLabel = isMl
-    ? `XGBoost v${village.modelVersion || '2'} · Calibrated`
+    ? `XGBoost v${village.modelVersion || '3'} · EAWS`
     : village.source === 'marine-physics-guard' || village.source === 'sea-level-physics-guard'
       ? 'Marine Physics Guard'
       : 'Physics Baseline';

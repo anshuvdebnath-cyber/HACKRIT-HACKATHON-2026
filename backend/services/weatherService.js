@@ -62,7 +62,10 @@ const HOURLY_VARS = [
   'wind_speed_10m',
   'wind_gusts_10m',
   'wind_direction_10m',
-  'surface_pressure'
+  'surface_pressure',
+  'shortwave_radiation',
+  'freezing_level_height',
+  'soil_temperature_0_to_7cm'
 ].join(',');
 
 const CURRENT_VARS = [
@@ -79,11 +82,12 @@ const CURRENT_VARS = [
   'weather_code'
 ].join(',');
 
-function buildForecastUrl(lats, lngs) {
+function buildForecastUrl(lats, lngs, model = 'ecmwf_ifs') {
+  const modelParam = model ? `&models=${model}` : '';
   return (
     `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}` +
     `&current=${CURRENT_VARS}&hourly=${HOURLY_VARS}` +
-    `&wind_speed_unit=ms&timezone=auto&past_days=7&forecast_days=2`
+    `&wind_speed_unit=ms&timezone=auto&past_days=7&forecast_days=2${modelParam}`
   );
 }
 
@@ -236,6 +240,9 @@ function normalizeWeatherData(apiData, targetElevation = null) {
   const g24 = sliceWindow(hourly.wind_gusts_10m, hi, 24);
   const rh24 = sliceWindow(hourly.relative_humidity_2m, hi, 24);
   const sd72 = sliceWindow(hourly.snow_depth, hi, 72); // meters
+  const sw24 = sliceWindow(hourly.shortwave_radiation, hi, 24);
+  const frz24 = sliceWindow(hourly.freezing_level_height, hi, 24);
+  const soil24 = sliceWindow(hourly.soil_temperature_0_to_7cm, hi, 24);
 
   const tempRaw = current.temperature_2m ?? (t24.length ? t24[t24.length - 1] : null);
   const dewRaw = current.dew_point_2m ?? null;
@@ -328,10 +335,15 @@ function normalizeWeatherData(apiData, targetElevation = null) {
     rain_72h_mm: round1(sum(r72)),
     rainfall24h: round1(sum(r24)),
 
+    shortwave_wm2: sw24.length ? round1(mean(sw24)) : null,
+    freezing_level_m: frz24.length ? Math.round(frz24[frz24.length - 1]) : null,
+    soil_temp_c: soil24.length ? round1(soil24[soil24.length - 1]) : null,
+
     weather_code: current.weather_code ?? null,
     series72h,
     observationTime: current.time || null,
     source: 'open-meteo-live',
+    weatherModel: apiData._model || 'ecmwf_ifs',
     fetchedAt: new Date().toISOString()
   };
 }
@@ -354,13 +366,20 @@ async function getLiveWeather(lat, lng, forceRefresh = false, targetElevation = 
 
   const t0 = Date.now();
   try {
-    const url = buildForecastUrl(lat, lng);
-    const response = await fetchWithRetry(url, 12000, 1);
-    const weather = normalizeWeatherData(response.data || {}, targetElevation);
+    let response;
+    let usedModel = 'ecmwf_ifs';
+    try {
+      response = await fetchWithRetry(buildForecastUrl(lat, lng, 'ecmwf_ifs'), 12000, 1);
+    } catch {
+      usedModel = 'open-meteo-default';
+      response = await fetchWithRetry(buildForecastUrl(lat, lng, ''), 12000, 1);
+    }
+    const payload = { ...(response.data || {}), _model: usedModel };
+    const weather = normalizeWeatherData(payload, targetElevation);
     weatherCache.set(cacheKey, { timestamp: now, data: weather });
     addLog(
       'OPEN-METEO',
-      `Single fetch OK (${lat}, ${lng}) · obs=${weather.observationTime || 'n/a'} · ${Date.now() - t0}ms`
+      `Single fetch OK (${lat}, ${lng}, ${usedModel}) · obs=${weather.observationTime || 'n/a'} · ${Date.now() - t0}ms`
     );
     return { ...weather, cacheAgeSec: 0 };
   } catch (err) {

@@ -3,16 +3,14 @@ import {
   MapContainer,
   TileLayer,
   Marker,
-  Circle,
   Popup,
   useMap,
   useMapEvents,
   ZoomControl,
 } from 'react-leaflet';
 import L from 'leaflet';
-import { Crosshair, Loader2, ShieldCheck } from 'lucide-react';
+import { Crosshair, Loader2 } from 'lucide-react';
 import { getEawsMeta, predictCustomCoordinate } from '../services/riskService';
-import verifiedData from '../data/verifiedZones.json';
 
 const BASEMAPS = [
   {
@@ -38,50 +36,26 @@ const BASEMAPS = [
   },
 ];
 
-// Only verified training clusters with real HiAVALDB event support (events >= 2)
-const VERIFIED_CLUSTERS = verifiedData.clusters || [];
-
-function getClusterColor(events) {
-  if (events >= 10) return '#EF4444';
-  if (events >= 5) return '#F4F7FB';
-  return '#3B82F6';
-}
-
-function getNearestSupport(lat, lng) {
-  let best = null;
-  let minDist = Infinity;
-  for (const c of VERIFIED_CLUSTERS) {
-    const dLat = c.lat - lat;
-    const dLng = c.lng - lng;
-    const distKm = Math.sqrt(dLat * dLat + dLng * dLng) * 111;
-    if (distKm < minDist) {
-      minDist = distKm;
-      best = c;
-    }
-  }
-  return { nearest: best, distanceKm: Math.round(minDist) };
-}
-
 function createPinIcon(isLoading, eawsLevel) {
   const color = isLoading ? '#3B82F6' : getEawsMeta(eawsLevel).color;
   return L.divIcon({
     className: 'himvigil-active-pin',
     html: `
-      <div style="position:relative;width:34px;height:34px;">
-        <span class="marker-pulse" style="position:absolute;inset:-3px;border-radius:9999px;background:${color};"></span>
+      <div style="position:relative;width:36px;height:36px;">
+        <span class="marker-pulse" style="position:absolute;inset:-4px;border-radius:9999px;background:${color};"></span>
         <div style="
-          position:relative;width:34px;height:34px;border-radius:9999px;
+          position:relative;width:36px;height:36px;border-radius:9999px;
           background:#05070B;border:2.5px solid ${color};color:${color};
           display:flex;align-items:center;justify-content:center;
-          font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;
-          box-shadow:0 0 0 2px #F4F7FB, 0 0 22px ${color};
+          font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;
+          box-shadow:0 0 0 2px #F4F7FB, 0 0 24px ${color};
           transition:all 0.45s ease;
         ">${isLoading ? '·' : eawsLevel ?? '?'}</div>
       </div>
     `,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-    popupAnchor: [0, -16],
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+    popupAnchor: [0, -18],
   });
 }
 
@@ -98,7 +72,7 @@ function CameraController({ target }) {
   const map = useMap();
   useEffect(() => {
     if (target && Number.isFinite(target.lat) && Number.isFinite(target.lng)) {
-      map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 7), { duration: 0.9 });
+      map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 8), { duration: 0.9 });
     }
   }, [target, map]);
   return null;
@@ -109,7 +83,6 @@ export default function VillageMap({
   onSelectLocation,
   onEvaluating,
 }) {
-  // Default view mode is Topological ('topo') as requested
   const [basemapId, setBasemapId] = useState('topo');
   const [pendingPin, setPendingPin] = useState(null);
   const [pinError, setPinError] = useState(null);
@@ -121,30 +94,23 @@ export default function VillageMap({
       ? { lat: activeLocation.lat, lng: activeLocation.lng, loading: false, data: activeLocation }
       : null;
 
-  const evaluatePoint = async (lat, lng, labelHint = null, clusterEvents = null) => {
-    const support = getNearestSupport(lat, lng);
+  const evaluatePoint = async (lat, lng) => {
     setPinError(null);
     setPendingPin({ lat, lng, loading: true, data: null });
     onEvaluating?.(true);
 
     try {
       const data = await predictCustomCoordinate(lat, lng);
-      const eventsCount = clusterEvents ?? (support.distanceKm <= 35 ? support.nearest?.events : 0);
-      const regionName = labelHint || support.nearest?.country || 'Validated Zone';
+      const isSnowZone = (data.weather?.snow_depth_cm ?? 0) >= 3 || (data.weather?.snowfall_24h_cm ?? 0) >= 1;
       const sector = {
         id: `coord-${lat.toFixed(3)}-${lng.toFixed(3)}`,
         name: `${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`,
-        fullName: `${regionName} (${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E)`,
-        region: regionName,
-        district:
-          support.distanceKm <= 35
-            ? `${eventsCount || support.nearest?.events || 0} verified nearby events`
-            : `${support.distanceKm} km from nearest verified cluster`,
+        fullName: `Himalayan Terrain (${lat.toFixed(3)}°N, ${lng.toFixed(3)}°E)`,
+        region: isSnowZone ? 'Active Snow Zone' : 'Snow-Free Terrain',
+        district: data.elevation != null ? `${data.elevation}m elevation` : 'Terrain point',
         lat,
         lng,
-        verifiedEvents: eventsCount || 0,
-        nearestSupportKm: support.distanceKm,
-        isHighSupport: support.distanceKm <= 45,
+        isHighSupport: isSnowZone && (data.elevation ?? 0) >= 2000,
         elevation: data.elevation,
         slopeAngle: data.slopeAngle,
         aspect: data.aspect,
@@ -178,28 +144,12 @@ export default function VillageMap({
 
   return (
     <div className="relative isolate z-0 w-full h-[400px] sm:h-[440px] lg:h-[470px] overflow-hidden rounded-2xl border border-white/[0.14] bg-[#05070B]/70 shadow-2xl">
-      {/* Compact top-left coverage hint */}
+      {/* Clean minimal instruction pill */}
       <div className="absolute top-3 left-3 z-[400] hidden sm:flex items-center gap-2 pointer-events-none">
         <div className="hv-popover flex items-center gap-2 rounded-full px-3 py-1 text-[10px] font-medium hv-muted">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#3B82F6]" />
-          <span className="hv-ink">{VERIFIED_CLUSTERS.length} verified zones</span>
-          <span className="opacity-30">|</span>
-          <Crosshair className="w-3 h-3" />
-          <span>Click any highlighted zone to inspect</span>
+          <Crosshair className="w-3.5 h-3.5 text-[#3B82F6]" />
+          <span className="hv-ink">Click any Himalayan peak or slope for live prediction</span>
         </div>
-      </div>
-
-      {/* Density legend (Blue → White → Red) */}
-      <div className="absolute top-3 right-12 z-[400] hidden md:flex items-center gap-3 hv-popover rounded-full px-3 py-1 text-[10px] font-mono hv-muted pointer-events-none">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#3B82F6]" /> 2–4 events
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#F4F7FB]" /> 5–9
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#EF4444]" /> 10+
-        </span>
       </div>
 
       {pinError && (
@@ -228,11 +178,11 @@ export default function VillageMap({
       </div>
 
       <MapContainer
-        center={[37.7, 71.4]}
-        zoom={7}
+        center={[31.8, 78.6]}
+        zoom={6}
         minZoom={5}
-        maxBounds={[[26.5, 64.0], [45.0, 89.5]]}
-        maxBoundsViscosity={0.75}
+        maxBounds={[[25.5, 70.0], [37.5, 95.5]]}
+        maxBoundsViscosity={0.8}
         scrollWheelZoom={true}
         zoomControl={false}
         style={{ width: '100%', height: '100%' }}
@@ -246,57 +196,7 @@ export default function VillageMap({
         />
 
         <CameraController target={activeLocation} />
-        <MapClickListener onMapClick={(lat, lng) => evaluatePoint(lat, lng)} />
-
-        {/* Verified empirical training clusters ONLY (zero hardcoded dummy village names) */}
-        {VERIFIED_CLUSTERS.map((c) => {
-          const col = getClusterColor(c.events);
-          const radiusMeters = 7500 + Math.sqrt(c.events) * 4800;
-          return (
-            <Circle
-              key={c.id}
-              center={[c.lat, c.lng]}
-              radius={radiusMeters}
-              pathOptions={{
-                color: col,
-                weight: 1.5,
-                opacity: 0.9,
-                fillColor: col,
-                fillOpacity: c.events >= 10 ? 0.30 : 0.20,
-              }}
-              eventHandlers={{
-                click: () => evaluatePoint(c.lat, c.lng, c.country, c.events),
-              }}
-            >
-              <Popup>
-                <div className="min-w-[190px] text-xs space-y-1.5 hv-ink">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display font-semibold">{c.country}</span>
-                    <span
-                      className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
-                      style={{
-                        backgroundColor: col,
-                        color: col === '#F4F7FB' ? '#05070B' : '#F4F7FB',
-                      }}
-                    >
-                      {c.events} events
-                    </span>
-                  </div>
-                  <div className="font-mono text-[10px] hv-muted">
-                    {c.lat.toFixed(1)}°N, {c.lng.toFixed(1)}°E · {c.elevation}m avg
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => evaluatePoint(c.lat, c.lng, c.country, c.events)}
-                    className="hv-pill-white mt-1 w-full rounded-full py-1 text-[11px] font-semibold cursor-pointer"
-                  >
-                    Evaluate Live Risk
-                  </button>
-                </div>
-              </Popup>
-            </Circle>
-          );
-        })}
+        <MapClickListener onMapClick={evaluatePoint} />
 
         {pin && (
           <Marker
@@ -308,7 +208,7 @@ export default function VillageMap({
                 {pin.loading ? (
                   <div className="py-3 flex items-center justify-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-[#3B82F6]" />
-                    <span>Evaluating terrain &amp; live weather…</span>
+                    <span>Evaluating ECMWF IFS &amp; DEM…</span>
                   </div>
                 ) : pin.data ? (
                   <>
@@ -343,7 +243,7 @@ export default function VillageMap({
                         <b>{pin.data.weather?.snow_depth_cm ?? 0} cm</b>
                       </div>
                       <div className="hv-subtle rounded-lg p-1.5">
-                        <span className="hv-dim block font-sans text-[10px]">Score</span>
+                        <span className="hv-dim block font-sans text-[10px]">Danger</span>
                         <b>{Number(pin.data.avalancheRisk?.score ?? 0).toFixed(1)}/100</b>
                       </div>
                     </div>

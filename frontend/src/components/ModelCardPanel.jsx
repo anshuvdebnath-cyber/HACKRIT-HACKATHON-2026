@@ -31,56 +31,52 @@ export default function ModelCardPanel() {
   }
 
   const ds = card.dataset_summary || {};
-  const cv = card.cv_benchmark_group_kfold || {};
-  const cal = card.test_metrics_calibrated || {};
-  const hima = card.test_metrics_himalaya_subset;
+  const mc = card.test_metrics_multiclass || {};
+  const bench = card.benchmark_comparison || {};
+  const hima = card.external_himalaya_validation;
 
   return (
     <div className="space-y-5">
-      {/* Clean heading — removed Model Transparency eyebrow, version pill & dense technical block */}
       <div className="hv-panel p-6 space-y-2">
         <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink">
           {card.name}
         </h2>
         <p className="text-sm hv-muted max-w-2xl leading-relaxed">
-          Trained on verified historical snow avalanches and tested strictly on future winter seasons to measure real-world accuracy.
+          Trained on 36,467 peer-reviewed high-alpine snowpack and weather records from SLF Davos (Switzerland) and NORA3 (Norway), then validated zero-shot on real Himalayan avalanches.
         </p>
       </div>
 
-      {/* Simple, readable metric cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="hv-card hv-glow-low p-5 space-y-1">
-          <div className="text-xs hv-dim font-medium">Training Samples</div>
+          <div className="text-xs hv-dim font-medium">Training Records</div>
           <div className="text-3xl font-mono font-semibold hv-ink">
             <AnimatedNumber value={ds.total_rows} />
           </div>
-          <div className="text-[11px] hv-muted">{ds.total_positives} confirmed avalanches</div>
+          <div className="text-[11px] hv-muted">Alpine snowpack days</div>
         </div>
 
         <div className="hv-card hv-glow-mid p-5 space-y-1">
-          <div className="text-xs hv-dim font-medium">Future-Season Accuracy</div>
+          <div className="text-xs hv-dim font-medium">Considerable+ AUC</div>
           <div className="text-3xl font-mono font-semibold text-[#3B82F6]">
-            <AnimatedNumber value={cal.roc_auc != null ? cal.roc_auc * 100 : null} decimals={1} suffix="%" />
+            <AnimatedNumber value={mc.roc_auc_l3_plus != null ? mc.roc_auc_l3_plus * 100 : null} decimals={1} suffix="%" />
           </div>
-          <div className="text-[11px] hv-muted">ROC-AUC on unseen years</div>
+          <div className="text-[11px] hv-muted">High danger AUC {mc.roc_auc_l4_plus != null ? `${(mc.roc_auc_l4_plus * 100).toFixed(1)}%` : '—'}</div>
         </div>
 
         <div className="hv-card hv-glow-high p-5 space-y-1">
-          <div className="text-xs hv-dim font-medium">Detection Rate (Recall)</div>
+          <div className="text-xs hv-dim font-medium">Within ±1 EAWS Level</div>
           <div className="text-3xl font-mono font-semibold hv-ink">
-            <AnimatedNumber value={cal.recall != null ? cal.recall * 100 : null} decimals={0} suffix="%" />
+            <AnimatedNumber value={mc.within_one_eaws_level != null ? mc.within_one_eaws_level * 100 : null} decimals={1} suffix="%" />
           </div>
-          <div className="text-[11px] hv-muted">F1 score {cal.f1 ?? '—'}</div>
+          <div className="text-[11px] hv-muted">Unseen future seasons</div>
         </div>
 
         <div className="hv-card hv-glow-peak p-5 space-y-1">
-          <div className="text-xs hv-dim font-medium">Balanced Accuracy</div>
+          <div className="text-xs hv-dim font-medium">Zero-Shot Himalaya AUC</div>
           <div className="text-3xl font-mono font-semibold text-[#EF4444]">
-            <AnimatedNumber value={cal.balanced_accuracy != null ? cal.balanced_accuracy * 100 : null} decimals={1} suffix="%" />
+            <AnimatedNumber value={hima?.zero_shot_roc_auc_expected_level != null ? hima.zero_shot_roc_auc_expected_level * 100 : null} decimals={1} suffix="%" />
           </div>
-          <div className="text-[11px] hv-muted">
-            {hima ? `Himalaya AUC ${(hima.roc_auc * 100).toFixed(0)}%` : 'Across all test regions'}
-          </div>
+          <div className="text-[11px] hv-muted">Unseen India/Nepal/Bhutan</div>
         </div>
       </div>
 
@@ -94,25 +90,25 @@ export default function ModelCardPanel() {
               <thead className="text-[10px] font-mono uppercase tracking-wider hv-dim border-b border-white/[0.08]">
                 <tr>
                   <th className="py-2.5 px-3">Model</th>
-                  <th className="py-2.5 px-3">ROC-AUC</th>
-                  <th className="py-2.5 px-3">PR-AUC</th>
-                  <th className="py-2.5 px-3">Error (Brier)</th>
+                  <th className="py-2.5 px-3">Accuracy</th>
+                  <th className="py-2.5 px-3">QWK</th>
+                  <th className="py-2.5 px-3">L3+ AUC</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06] font-mono">
-                {Object.entries(cv).map(([name, m]) => (
-                  <tr key={name} className={name === card.best_cv_family ? 'bg-white/[0.05]' : ''}>
+                {Object.entries(bench).map(([name, m]) => (
+                  <tr key={name} className={name === 'xgboost_v3' ? 'bg-white/[0.05]' : ''}>
                     <td className="py-2.5 px-3 font-sans hv-ink font-medium">
                       {name.replace(/_/g, ' ')}
-                      {name === card.best_cv_family && (
+                      {name === 'xgboost_v3' && (
                         <span className="ml-2 rounded-full bg-[#3B82F6] px-2 py-0.5 text-[9px] font-bold text-[#F4F7FB]">
-                          best
+                          active
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 hv-ink">{m.oof_roc_auc}</td>
-                    <td className="py-2.5 px-3 hv-muted">{m.oof_pr_auc}</td>
-                    <td className="py-2.5 px-3 hv-muted">{m.oof_brier}</td>
+                    <td className="py-2.5 px-3 hv-ink">{m.accuracy}</td>
+                    <td className="py-2.5 px-3 hv-muted">{m.qwk}</td>
+                    <td className="py-2.5 px-3 hv-muted">{m.roc_auc_l3_plus}</td>
                   </tr>
                 ))}
               </tbody>

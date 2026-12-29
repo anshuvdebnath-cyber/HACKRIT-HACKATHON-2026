@@ -1,0 +1,16 @@
+{
+  "regions": [
+    { "id": "kashmir-pir-panjal", "name": "Kashmir Himalaya", "subregion": "Pir Panjal & Baramulla", "country": "India", "lat": 34.03, "lng": 74.35, "elevation": 3950 },
+    { "id": "ladakh-zanskar", "name": "Ladakh & Zanskar", "subregion": "High Trans-Himalaya", "country": "India", "lat": 34.15, "lng": 76.25, "elevation": 4380 },
+    { "id": "himachal-lahaul", "name": "Lahaul & Kullu", "subregion": "Himachal Pradesh", "country": "India", "lat": 32.45, "lng": 77.15, "elevation": 4050 },
+    { "id": "himachal-kinnaur", "name": "Kinnaur Range", "subregion": "Himachal Pradesh", "country": "India", "lat": 31.58, "lng": 78.25, "elevation": 4210 },
+    { "id": "uttarakhand-garhwal", "name": "Garhwal Himalaya", "subregion": "Uttarakhand", "country": "India", "lat": 30.75, "lng": 79.28, "elevation": 3980 },
+    { "id": "uttarakhand-kumaon", "name": "Kumaon Range", "subregion": "Uttarakhand", "country": "India", "lat": 30.25, "lng": 80.25, "elevation": 4120 },
+    { "id": "sikkim-kangchenjunga", "name": "Sikkim Himalaya", "subregion": "Kangchenjunga Belt", "country": "India", "lat": 27.72, "lng": 88.45, "elevation": 4350 },
+    { "id": "arunachal-tawang", "name": "Arunachal Himalaya", "subregion": "Tawang & Kameng", "country": "India", "lat": 27.62, "lng": 92.05, "elevation": 3890 },
+    { "id": "nepal-annapurna", "name": "Annapurna & Langtang", "subregion": "Central Himalaya", "country": "Nepal", "lat": 28.35, "lng": 84.15, "elevation": 4420 },
+    { "id": "nepal-khumbu", "name": "Khumbu & Everest", "subregion": "Eastern Nepal", "country": "Nepal", "lat": 27.95, "lng": 86.82, "elevation": 4890 },
+    { "id": "bhutan-greater", "name": "Greater Himalaya", "subregion": "Northern Bhutan", "country": "Bhutan", "lat": 28.05, "lng": 89.65, "elevation": 4620 },
+    { "id": "karakoram-high", "name": "Karakoram High Range", "subregion": "Glaciated Belt", "country": "Karakoram", "lat": 35.85, "lng": 74.65, "elevation": 4750 }
+  ]
+}
