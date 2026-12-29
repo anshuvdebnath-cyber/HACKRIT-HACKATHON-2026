@@ -16,6 +16,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { EAWS_SCALE, getEawsMeta, fetchDispatchAdvisory } from '../services/riskService';
+import { AnimatedNumber, AnimatedWord } from './SmoothValue';
 
 function ProblemIcon({ type }) {
   const t = String(type || '').toLowerCase();
@@ -139,8 +140,8 @@ export default function DangerBulletin({ village }) {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
-              <span className="text-xl font-mono font-semibold hv-ink leading-none tabular-nums">
-                {avalScore.toFixed(1)}
+              <span className="text-xl font-mono font-semibold hv-ink leading-none">
+                <AnimatedNumber value={avalScore} decimals={1} />
               </span>
               <span className="text-[9px] font-mono uppercase tracking-wider hv-dim mt-1">
                 EAWS {eaws.level}/5
@@ -154,12 +155,12 @@ export default function DangerBulletin({ village }) {
               Avalanche Danger
             </div>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="font-display text-xl font-semibold" style={{ color: eaws.color }}>
-                {eaws.label}
+              <span className="font-display text-xl font-semibold hv-color-smooth" style={{ color: eaws.color }}>
+                <AnimatedWord text={eaws.label} />
               </span>
               {calProbPct != null && (
                 <span className="hv-subtle rounded-full px-2 py-0.5 text-[10px] font-mono hv-muted">
-                  {calProbPct}% · {Number(aval.terrainMultiplier ?? 0).toFixed(2)}×
+                  <AnimatedNumber value={calProbPct} suffix="%" /> · {Number(aval.terrainMultiplier ?? 0).toFixed(2)}×
                 </span>
               )}
             </div>
@@ -185,11 +186,12 @@ export default function DangerBulletin({ village }) {
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r={radius} stroke="rgba(255,255,255,0.09)" strokeWidth="4" fill="transparent" />
               <circle
-                cx="50" cy="50" r={radius} stroke="#3B82F6" strokeWidth="4"
+                cx="50" cy="50" r={radius} stroke={floodScore >= 60 ? '#EF4444' : '#3B82F6'} strokeWidth="4"
                 strokeDasharray={circ} strokeDashoffset={floodOffset} strokeLinecap="round" fill="transparent"
+                className="hv-color-smooth"
                 style={{
-                  transition: 'stroke-dashoffset 0.7s ease-in-out',
-                  filter: 'drop-shadow(0 0 6px rgba(59,130,246,0.65))',
+                  transition: 'stroke-dashoffset 0.7s ease-in-out, stroke 0.6s ease',
+                  filter: `drop-shadow(0 0 6px ${floodScore >= 60 ? 'rgba(239,68,68,0.65)' : 'rgba(59,130,246,0.65)'})`,
                 }}
               />
             </svg>
@@ -237,11 +239,11 @@ export default function DangerBulletin({ village }) {
           return (
             <div key={tier.level} className="space-y-1">
               <div
-                className="h-1.5 rounded-full transition-all"
+                className="h-1.5 rounded-full hv-color-smooth"
                 style={{
                   backgroundColor: tier.color,
                   opacity: active ? 1 : 0.22,
-                  boxShadow: active ? `0 0 10px ${tier.color}` : 'none',
+                  boxShadow: active ? `0 0 12px ${tier.color}` : 'none',
                 }}
               />
               <div className={`text-[10px] text-center truncate ${active ? 'font-semibold hv-ink' : 'hv-dim'}`}>

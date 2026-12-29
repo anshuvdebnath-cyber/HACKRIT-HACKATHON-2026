@@ -8,13 +8,73 @@
  * Fixes the v1 ReferenceError crash (`slopeScore is not defined` when snow_depth < 5).
  */
 
-// Strict 3-color editorial EAWS scale: Obsidian (#05070B), Glacier Blue (#3B82F6), Snow White (#F4F7FB)
+// Unified palette: Obsidian (#05070B), Glacier Blue (#3B82F6), Snow White (#F4F7FB), Danger Red (#EF4444)
 export const EAWS_SCALE = [
-  { level: 1, label: 'Low', color: 'rgba(244, 247, 251, 0.45)', bg: 'rgba(244, 247, 251, 0.08)', text: '#F4F7FB', border: 'rgba(244, 247, 251, 0.22)', brief: 'Generally favorable snowpack stability.' },
-  { level: 2, label: 'Moderate', color: 'rgba(59, 130, 246, 0.65)', bg: 'rgba(59, 130, 246, 0.12)', text: '#F4F7FB', border: 'rgba(59, 130, 246, 0.30)', brief: 'Heightened avalanche danger on specific steep terrain.' },
-  { level: 3, label: 'Considerable', color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.18)', text: '#F4F7FB', border: 'rgba(59, 130, 246, 0.45)', brief: 'Dangerous conditions on steep wind-loaded or wet slopes.' },
-  { level: 4, label: 'High', color: 'rgba(59, 130, 246, 0.95)', bg: 'rgba(59, 130, 246, 0.26)', text: '#F4F7FB', border: 'rgba(244, 247, 251, 0.45)', brief: 'Very dangerous conditions; natural avalanches likely.' },
-  { level: 5, label: 'Very High', color: '#F4F7FB', bg: 'rgba(244, 247, 251, 0.20)', text: '#F4F7FB', border: 'rgba(244, 247, 251, 0.72)', brief: 'Extraordinary situation; large destructive avalanches expected.' },
+  {
+    level: 1,
+    label: 'Low',
+    color: '#3B82F6',
+    bg: 'rgba(59, 130, 246, 0.14)',
+    text: '#F4F7FB',
+    border: 'rgba(59, 130, 246, 0.35)',
+    scoreRange: '0 – 21',
+    trigger: 'Very unlikely — generally bonded pack',
+    terrain: 'Most slopes accessible with standard caution',
+    action: 'Normal backcountry travel; monitor afternoon warming.',
+    brief: 'Generally favorable snowpack stability.',
+  },
+  {
+    level: 2,
+    label: 'Moderate',
+    color: '#60A5FA',
+    bg: 'rgba(59, 130, 246, 0.22)',
+    text: '#F4F7FB',
+    border: 'rgba(96, 165, 250, 0.42)',
+    scoreRange: '22 – 41',
+    trigger: 'Possible on isolated steep slopes under high load',
+    terrain: 'Steep leeward or sun-warmed pockets (30°+)',
+    action: 'Choose conservative lines; assess wind-loaded slopes.',
+    brief: 'Heightened avalanche danger on specific steep terrain.',
+  },
+  {
+    level: 3,
+    label: 'Considerable',
+    color: '#F4F7FB',
+    bg: 'rgba(244, 247, 251, 0.16)',
+    text: '#05070B',
+    border: 'rgba(244, 247, 251, 0.50)',
+    scoreRange: '42 – 61',
+    trigger: 'Likely on steep wind-loaded or wet terrain',
+    terrain: 'Avoid starting zones & gullies 28°–45°',
+    action: 'Carry full rescue kit; limit exposure on steep slopes.',
+    brief: 'Dangerous conditions on steep wind-loaded or wet slopes.',
+  },
+  {
+    level: 4,
+    label: 'High',
+    color: '#EF4444',
+    bg: 'rgba(239, 68, 68, 0.20)',
+    text: '#F4F7FB',
+    border: 'rgba(239, 68, 68, 0.50)',
+    scoreRange: '62 – 81',
+    trigger: 'Likely naturally; very easy to trigger by load',
+    terrain: 'Most steep slopes & connected runout zones',
+    action: 'Close exposed corridors; stay off avalanche paths.',
+    brief: 'Very dangerous conditions; natural avalanches likely.',
+  },
+  {
+    level: 5,
+    label: 'Very High',
+    color: '#DC2626',
+    bg: 'rgba(239, 68, 68, 0.30)',
+    text: '#F4F7FB',
+    border: 'rgba(239, 68, 68, 0.78)',
+    scoreRange: '82 – 100',
+    trigger: 'Widespread natural destructive releases expected',
+    terrain: 'All avalanche terrain including long runout valleys',
+    action: 'Full travel & highway closure; emergency posture.',
+    brief: 'Extraordinary situation; large destructive avalanches expected.',
+  },
 ];
 
 export function getEawsMeta(eawsLevel = 1) {
@@ -25,11 +85,11 @@ export function getEawsMeta(eawsLevel = 1) {
 export function getRiskColor(levelOrEaws) {
   if (typeof levelOrEaws === 'number') return getEawsMeta(levelOrEaws).color;
   const s = String(levelOrEaws || '').toLowerCase();
-  if (s.includes('very')) return '#F4F7FB';
-  if (s.includes('high')) return '#3B82F6';
-  if (s.includes('considerable')) return '#3B82F6';
-  if (s.includes('moderate')) return 'rgba(59, 130, 246, 0.65)';
-  return 'rgba(244, 247, 251, 0.45)';
+  if (s.includes('very')) return '#DC2626';
+  if (s.includes('high')) return '#EF4444';
+  if (s.includes('considerable')) return '#F4F7FB';
+  if (s.includes('moderate')) return '#60A5FA';
+  return '#3B82F6';
 }
 
 export function classifyEawsLocal(score, snowDepthCm, slopeAngle) {

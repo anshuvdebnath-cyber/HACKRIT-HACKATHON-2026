@@ -8,6 +8,7 @@ export default {
         obsidian: '#05070B',
         glacier: '#3B82F6',
         snow: '#F4F7FB',
+        crimson: '#EF4444',
       },
       fontFamily: {
         sans: ['Inter', '"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],

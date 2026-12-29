@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { SlidersHorizontal, RotateCcw, Droplets, Cpu } from 'lucide-react';
+import { RotateCcw, Droplets } from 'lucide-react';
 import { calculateLocalPhysics, simulateScenarioApi, getEawsMeta } from '../services/riskService';
+import { AnimatedNumber, AnimatedWord } from './SmoothValue';
 import ShapExplainabilityChart from './ShapExplainabilityChart';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -47,7 +48,7 @@ export default function ScenarioSimulator({ baseVillage }) {
       wind_max_ms: Math.round(baseVillage?.weather?.wind_max_ms ?? 0),
       temp_mean_c: Math.round(baseVillage?.weather?.temp_mean_c ?? 0),
       rain_24h_mm: Math.round(baseVillage?.weather?.rain_24h_mm ?? 0),
-      slope_angle: Math.round(baseVillage?.slopeAngle ?? 0),
+      slope_angle: Math.round(baseVillage?.slopeAngle ?? 35),
       aspect_deg: Math.round(baseVillage?.aspectDeg ?? 0),
       wind_direction_deg: Math.round(baseVillage?.weather?.wind_direction_deg ?? 0),
       month: obsMonth,
@@ -57,7 +58,6 @@ export default function ScenarioSimulator({ baseVillage }) {
   const [params, setParams] = useState(initFromBase);
   const [activePreset, setActivePreset] = useState(null);
   const [apiResult, setApiResult] = useState(null);
-  const [syncing, setSyncing] = useState(false);
 
   const update = (key, val) => {
     setActivePreset(null);
@@ -72,17 +72,13 @@ export default function ScenarioSimulator({ baseVillage }) {
   useEffect(() => {
     let active = true;
     const t = setTimeout(async () => {
-      setSyncing(true);
       const res = await simulateScenarioApi({
         ...params,
         temp_max_c: params.temp_mean_c + 3,
         temp_min_c: params.temp_mean_c - 3.5,
         wind_72h_max_ms: Math.max(params.wind_max_ms, params.wind_max_ms * 1.1),
       });
-      if (active) {
-        setApiResult(res);
-        setSyncing(false);
-      }
+      if (active) setApiResult(res);
     }, 240);
     return () => {
       active = false;
@@ -104,28 +100,15 @@ export default function ScenarioSimulator({ baseVillage }) {
   const aval = res.avalancheRisk || {};
   const flood = res.floodRisk || {};
   const eaws = getEawsMeta(aval.eawsLevel ?? 1);
-  const isMl = res.source === 'xgboost-v2-calibrated';
+  const floodColor = Number(flood.score ?? 0) >= 60 ? '#EF4444' : '#3B82F6';
 
   return (
     <div className="space-y-5">
+      {/* Simplified Header (removed Interactive Lab, XGBoost v2 badge, and SI subtitle) */}
       <div className="hv-panel p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#3B82F6]" /> Interactive Lab
-            </span>
-            <span className="hv-subtle rounded-full px-2.5 py-0.5 text-[10px] font-mono inline-flex items-center gap-1 hv-muted">
-              <Cpu className={`w-3 h-3 text-[#3B82F6] ${syncing ? 'animate-spin' : ''}`} />
-              {syncing ? 'Evaluating…' : isMl ? 'XGBoost v2 (live)' : 'Physics Preview'}
-            </span>
-          </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink mt-0.5">
-            What-If Scenario Simulator
-          </h2>
-          <p className="text-xs hv-muted">
-            Exact SI snowpack, storm, wind-aspect &amp; slope triggers synced live with XGBoost v2.
-          </p>
-        </div>
+        <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink">
+          What-If Scenario Simulator
+        </h2>
 
         <div className="hv-subtle rounded-full p-1 inline-flex flex-wrap items-center gap-1">
           {PRESETS.map((p) => (
@@ -136,8 +119,8 @@ export default function ScenarioSimulator({ baseVillage }) {
                 setActivePreset(p.id);
                 setParams(p.params);
               }}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                activePreset === p.id ? 'hv-pill-white font-semibold' : 'hv-muted hover:text-[#f4f7f6]'
+              className={`rounded-full px-3 py-1.5 text-xs font-medium hv-color-smooth cursor-pointer ${
+                activePreset === p.id ? 'hv-pill-white font-semibold' : 'hv-muted hover:text-[#F4F7FB]'
               }`}
             >
               {p.label}
@@ -149,7 +132,7 @@ export default function ScenarioSimulator({ baseVillage }) {
               setActivePreset(null);
               setParams(initFromBase());
             }}
-            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium hv-muted hover:text-[#f4f7f6] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium hv-muted hover:text-[#F4F7FB] cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" /> Reset
           </button>
@@ -158,13 +141,13 @@ export default function ScenarioSimulator({ baseVillage }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 hv-panel p-5 space-y-4">
-          <SliderRow label="Total Snowpack Depth" value={params.snow_depth_cm} display={`${params.snow_depth_cm} cm`} min={0} max={250} onChange={(v) => update('snow_depth_cm', v)} hint="0 cm = bare ground (forces danger to 0)" />
+          <SliderRow label="Total Snowpack Depth" value={params.snow_depth_cm} display={`${params.snow_depth_cm} cm`} min={0} max={250} onChange={(v) => update('snow_depth_cm', v)} hint="0 cm = bare ground" />
           <SliderRow label="24h Fresh Snowfall" value={params.snowfall_24h_cm} display={`${params.snowfall_24h_cm} cm`} min={0} max={80} onChange={(v) => update('snowfall_24h_cm', v)} />
           <SliderRow label="72h Storm Loading" value={params.snowfall_72h_cm} display={`${params.snowfall_72h_cm} cm`} min={0} max={150} onChange={(v) => update('snowfall_72h_cm', v)} />
-          <SliderRow label="Max Wind (10m)" value={params.wind_max_ms} display={`${params.wind_max_ms} m/s (${Math.round(params.wind_max_ms * 3.6)} km/h)`} min={0} max={30} onChange={(v) => update('wind_max_ms', v)} />
+          <SliderRow label="Max Wind (10m)" value={params.wind_max_ms} display={`${params.wind_max_ms} m/s`} min={0} max={30} onChange={(v) => update('wind_max_ms', v)} />
           <SliderRow label="Mean Air Temperature" value={params.temp_mean_c} display={`${params.temp_mean_c > 0 ? '+' : ''}${params.temp_mean_c}°C`} min={-25} max={35} step={0.5} onChange={(v) => update('temp_mean_c', v)} />
           <SliderRow label="24h Liquid Rainfall" value={params.rain_24h_mm} display={`${params.rain_24h_mm} mm`} min={0} max={80} onChange={(v) => update('rain_24h_mm', v)} />
-          <SliderRow label="Slope Incline" value={params.slope_angle} display={`${params.slope_angle}°`} min={0} max={75} onChange={(v) => update('slope_angle', v)} hint="0° flat · 28°–45° prime slab · >70° cliff sluff" />
+          <SliderRow label="Slope Incline" value={params.slope_angle} display={`${params.slope_angle}°`} min={0} max={75} onChange={(v) => update('slope_angle', v)} hint="28°–45° prime slab band" />
           <div className="grid grid-cols-2 gap-3">
             <SliderRow label="Aspect" value={params.aspect_deg} display={`${params.aspect_deg}°`} min={0} max={355} step={5} onChange={(v) => update('aspect_deg', v)} />
             <SliderRow label="Wind From" value={params.wind_direction_deg} display={`${params.wind_direction_deg}°`} min={0} max={355} step={5} onChange={(v) => update('wind_direction_deg', v)} />
@@ -177,7 +160,7 @@ export default function ScenarioSimulator({ baseVillage }) {
               className="hv-input rounded-full px-3 py-1 font-mono text-xs cursor-pointer"
             >
               {MONTHS.map((m, idx) => (
-                <option key={m} value={idx + 1} className="bg-[#0d1211] text-[#f4f7f6]">
+                <option key={m} value={idx + 1} className="bg-[#05070B] text-[#F4F7FB]">
                   {m}
                 </option>
               ))}
@@ -187,40 +170,42 @@ export default function ScenarioSimulator({ baseVillage }) {
 
         <div className="lg:col-span-7 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="hv-panel p-5 flex items-center gap-4">
+            <div className="hv-panel p-5 flex items-center gap-4 hv-color-smooth" style={{ borderColor: `${eaws.color}55` }}>
               <div
-                className="w-14 h-14 rounded-2xl flex flex-col items-center justify-center flex-shrink-0"
+                className="w-14 h-14 rounded-2xl flex flex-col items-center justify-center flex-shrink-0 hv-color-smooth"
                 style={{
                   backgroundColor: eaws.color,
-                  color: eaws.level === 5 ? '#05070B' : '#F4F7FB',
-                  boxShadow: eaws.level >= 3 ? `0 0 18px ${eaws.color}` : 'none',
+                  color: eaws.level === 3 ? '#05070B' : '#F4F7FB',
+                  boxShadow: `0 0 22px ${eaws.color}66`,
                 }}
               >
                 <span className="text-[9px] uppercase font-semibold opacity-90">EAWS</span>
-                <span className="text-2xl font-mono font-bold leading-none">{eaws.level}</span>
+                <span className="text-2xl font-mono font-bold leading-none">
+                  <AnimatedNumber value={eaws.level} />
+                </span>
               </div>
               <div>
                 <div className="text-[10px] font-mono uppercase tracking-wider hv-dim">Avalanche Risk</div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl font-mono font-semibold hv-ink">
-                    {Number(aval.score ?? 0).toFixed(1)}
+                    <AnimatedNumber value={aval.score ?? 0} decimals={1} />
                   </span>
-                  <span className="text-sm font-display font-semibold" style={{ color: eaws.color }}>
-                    {eaws.label}
+                  <span className="text-sm font-display font-semibold hv-color-smooth" style={{ color: eaws.color }}>
+                    <AnimatedWord text={eaws.label} />
                   </span>
                 </div>
                 <div className="text-[11px] font-mono hv-muted">
-                  {Math.round((aval.calibratedProbability ?? 0) * 100)}% · {Number(aval.terrainMultiplier ?? 0).toFixed(2)}× terrain
+                  <AnimatedNumber value={(aval.calibratedProbability ?? 0) * 100} decimals={0} suffix="% prob" />
                 </div>
               </div>
             </div>
 
-            <div className="hv-panel p-5 flex items-center gap-4">
+            <div className="hv-panel p-5 flex items-center gap-4 hv-color-smooth">
               <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center text-[#F4F7FB] flex-shrink-0"
+                className="w-14 h-14 rounded-2xl flex items-center justify-center text-[#F4F7FB] flex-shrink-0 hv-color-smooth"
                 style={{
-                  backgroundColor: '#3B82F6',
-                  boxShadow: '0 0 18px rgba(59,130,246,0.55)',
+                  backgroundColor: floodColor,
+                  boxShadow: `0 0 20px ${floodColor}66`,
                 }}
               >
                 <Droplets className="w-6 h-6" />
@@ -229,14 +214,14 @@ export default function ScenarioSimulator({ baseVillage }) {
                 <div className="text-[10px] font-mono uppercase tracking-wider hv-dim">Runoff / Flood</div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl font-mono font-semibold hv-ink">
-                    {Number(flood.score ?? 0).toFixed(0)}
+                    <AnimatedNumber value={flood.score ?? 0} decimals={0} />
                   </span>
-                  <span className="text-sm font-display font-semibold text-[#3B82F6]">
-                    {flood.level}
+                  <span className="text-sm font-display font-semibold hv-color-smooth" style={{ color: floodColor }}>
+                    <AnimatedWord text={flood.level || 'Low'} />
                   </span>
                 </div>
                 <div className="text-[11px] font-mono hv-muted">
-                  {Number(flood.effectiveWaterMm ?? 0).toFixed(1)} mm eff. ({Number(flood.snowmeltMm ?? 0).toFixed(1)} mm melt)
+                  <AnimatedNumber value={flood.effectiveWaterMm ?? 0} decimals={1} suffix=" mm eff." />
                 </div>
               </div>
             </div>

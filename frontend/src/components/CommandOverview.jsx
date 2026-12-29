@@ -1,13 +1,8 @@
 import React from 'react';
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  ShieldCheck,
-  AlertTriangle,
-  ShieldAlert,
-  Activity,
-} from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Activity, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { getEawsMeta } from '../services/riskService';
+import { AnimatedNumber, AnimatedWord } from './SmoothValue';
+import verifiedData from '../data/verifiedZones.json';
 
 function ThinRingGauge({ value = 0, max = 100, color = '#3B82F6', label, sublabel, unit = '/100' }) {
   const radius = 38;
@@ -19,52 +14,46 @@ function ThinRingGauge({ value = 0, max = 100, color = '#3B82F6', label, sublabe
     <div className="flex flex-col items-center text-center gap-2.5 py-2">
       <div className="relative h-24 w-24 flex items-center justify-center">
         <svg className="h-full w-full -rotate-90" viewBox="0 0 92 92">
-          <circle
-            cx="46"
-            cy="46"
-            r={radius}
-            stroke="rgba(255,255,255,0.09)"
-            strokeWidth="2.8"
-            fill="none"
-          />
+          <circle cx="46" cy="46" r={radius} stroke="rgba(244,247,251,0.12)" strokeWidth="2.8" fill="none" />
           <circle
             cx="46"
             cy="46"
             r={radius}
             stroke={color}
-            strokeWidth="3.2"
+            strokeWidth="3.4"
             strokeLinecap="round"
             strokeDasharray={circ}
             strokeDashoffset={offset}
             fill="none"
+            className="hv-color-smooth"
             style={{
-              transition: 'stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1)',
-              filter: `drop-shadow(0 0 6px ${color}88)`,
+              transition: 'stroke-dashoffset 0.75s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.65s ease',
+              filter: `drop-shadow(0 0 8px ${color}88)`,
             }}
           />
         </svg>
         <div
-          className="h-1.5 w-1.5 rounded-full absolute"
+          className="h-1.5 w-1.5 rounded-full absolute hv-color-smooth"
           style={{
             top: '50%',
             left: '50%',
             transform: 'translate(-50%, -50%)',
             backgroundColor: color,
-            opacity: 0.45,
+            opacity: 0.75,
           }}
         />
       </div>
       <div className="space-y-0.5">
         <div className="text-[11px] font-medium hv-muted">{label}</div>
         <div className="flex items-baseline justify-center gap-1 font-mono leading-none">
-          <span className="text-3xl font-semibold tabular-nums hv-ink">
-            {Number(clamped).toFixed(0)}
+          <span className="text-3xl font-semibold hv-ink">
+            <AnimatedNumber value={clamped} decimals={0} />
           </span>
           <span className="text-xs hv-dim">{unit}</span>
         </div>
         {sublabel && (
-          <div className="text-[10px] font-mono pt-0.5" style={{ color }}>
-            {sublabel}
+          <div className="text-[10px] font-mono pt-0.5 hv-color-smooth" style={{ color }}>
+            <AnimatedWord text={sublabel} />
           </div>
         )}
       </div>
@@ -77,7 +66,6 @@ function SpikeHistogram({ values = [], label, unit, accent = '#3B82F6' }) {
   const maxVal = Math.max(0.1, ...clean);
   const minVal = clean.length ? Math.min(...clean) : 0;
   const peakVal = clean.length ? Math.max(...clean) : 0;
-  // Take up to 42 evenly sampled spikes for crisp Image-2 vertical hairline look
   const sampleCount = Math.min(42, clean.length);
   const bars = [];
   if (sampleCount > 0) {
@@ -92,7 +80,7 @@ function SpikeHistogram({ values = [], label, unit, accent = '#3B82F6' }) {
       <div className="text-[11px] font-medium hv-ink/90">{label}</div>
       {bars.length === 0 ? (
         <div className="flex h-16 items-center justify-center rounded-xl border border-dashed border-white/10 text-[10px] hv-dim">
-          Awaiting 72h series
+          Select a verified zone on map
         </div>
       ) : (
         <>
@@ -103,11 +91,12 @@ function SpikeHistogram({ values = [], label, unit, accent = '#3B82F6' }) {
               return (
                 <span
                   key={i}
-                  className="flex-1 rounded-t-[1px] transition-all"
+                  className="flex-1 rounded-t-[1px] hv-color-smooth"
                   style={{
                     height: `${hPct}%`,
-                    backgroundColor: isHigh ? accent : 'rgba(255,255,255,0.28)',
-                    opacity: val === 0 ? 0.25 : 0.9,
+                    backgroundColor: isHigh ? accent : 'rgba(244,247,251,0.28)',
+                    opacity: val === 0 ? 0.25 : 0.92,
+                    transition: 'height 0.55s cubic-bezier(0.22,1,0.36,1), background-color 0.5s ease',
                   }}
                 />
               );
@@ -124,9 +113,7 @@ function SpikeHistogram({ values = [], label, unit, accent = '#3B82F6' }) {
 }
 
 export default function CommandOverview({
-  villages = [],
   activeSector,
-  onSelectSector,
   onNavigate,
   onScrollToBulletin,
   mapSlot,
@@ -140,67 +127,55 @@ export default function CommandOverview({
     ? String(w.observationTime).replace('T', ' ').slice(0, 16)
     : 'Awaiting telemetry';
 
-  // Exact live sector alert counts (zero hardcoded numbers)
-  const total = villages.length || 0;
-  const lowCount = villages.filter((v) => (v.avalancheRisk?.eawsLevel ?? 1) === 1).length;
-  const modCount = villages.filter((v) => (v.avalancheRisk?.eawsLevel ?? 1) === 2).length;
-  const consCount = villages.filter((v) => (v.avalancheRisk?.eawsLevel ?? 1) === 3).length;
-  const highCount = villages.filter((v) => (v.avalancheRisk?.eawsLevel ?? 1) >= 4).length;
+  const totalClusters = verifiedData.clusters?.length || 0;
+  const totalPositives = verifiedData.totalPositives || 0;
 
   const STATUS_CARDS = [
     {
-      label: 'Low Danger',
-      sub: 'EAWS Level 1',
-      count: lowCount,
-      color: 'rgba(244,247,251,0.55)',
+      label: 'Verified Zones',
+      sub: 'High-support clusters',
+      value: totalClusters,
+      decimals: 0,
+      color: '#3B82F6',
       glowClass: 'hv-glow-low',
       icon: ShieldCheck,
     },
     {
-      label: 'Moderate',
-      sub: 'EAWS Level 2',
-      count: modCount,
-      color: 'rgba(59,130,246,0.72)',
+      label: 'Training Events',
+      sub: 'Exact-date positives',
+      value: totalPositives,
+      decimals: 0,
+      color: '#60A5FA',
       glowClass: 'hv-glow-mid',
       icon: Activity,
     },
     {
-      label: 'Considerable',
-      sub: 'EAWS Level 3',
-      count: consCount,
-      color: '#3B82F6',
+      label: 'Release Prob.',
+      sub: activeSector?.region || 'Selected coordinate',
+      value: aval.calibratedProbability != null ? aval.calibratedProbability * 100 : null,
+      decimals: 0,
+      suffix: '%',
+      color: '#F4F7FB',
       glowClass: 'hv-glow-high',
       icon: AlertTriangle,
     },
     {
-      label: 'High / Very High',
-      sub: 'EAWS Level 4–5',
-      count: highCount,
-      color: '#F4F7FB',
-      glowClass: 'hv-glow-peak',
+      label: 'Danger Level',
+      sub: eaws.label,
+      value: activeSector ? eaws.level : null,
+      decimals: 0,
+      suffix: '/5',
+      color: eaws.color,
+      glowClass: eaws.level >= 4 ? 'hv-glow-peak' : 'hv-glow-mid',
       icon: ShieldAlert,
     },
   ];
 
-  // Arrange 10 sectors spatially on the dot-grid panel
-  const GRID_SLOTS = [
-    { x: 14, y: 26 },
-    { x: 30, y: 58 },
-    { x: 46, y: 24 },
-    { x: 64, y: 66 },
-    { x: 82, y: 30 },
-    { x: 20, y: 76 },
-    { x: 52, y: 50 },
-    { x: 74, y: 18 },
-    { x: 38, y: 80 },
-    { x: 88, y: 70 },
-  ];
-
   return (
     <div className="hv-panel hv-command-wash overflow-hidden">
-      {/* TOP 3-COLUMN SPLUNK COMMAND VIEW (exact Image 2 structure) */}
+      {/* 3-Column Command View */}
       <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12 lg:p-6">
-        {/* LEFT RAIL: Sector Heading + Spike Intensity Mini Histograms */}
+        {/* LEFT RAIL */}
         <div className="flex flex-col justify-between gap-6 lg:col-span-3">
           <div className="flex items-start gap-3">
             <button
@@ -212,17 +187,18 @@ export default function CommandOverview({
               <ArrowLeft className="w-3.5 h-3.5" />
             </button>
             <div className="min-w-0">
-              <h1 className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight hv-ink leading-[1.08] truncate">
-                {activeSector?.name || 'Himalayan Sectors'}
+              <h1 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight hv-ink leading-[1.08] truncate">
+                <AnimatedWord text={activeSector?.region || 'Validated Zone'} />
               </h1>
-              <p className="mt-1.5 text-[11px] hv-dim leading-snug">
-                {activeSector?.isCustom
-                  ? 'Custom Horn 3×3 DEM evaluation'
-                  : `${activeSector?.region || 'Live telemetry'} · ${obsLabel}`}
+              <p className="mt-1.5 text-[11px] font-mono hv-dim leading-snug">
+                {activeSector?.name || 'Click map'} · {obsLabel}
               </p>
               {activeSector && (
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-mono hv-muted">
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: eaws.color }} />
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#05070B]/55 px-2.5 py-0.5 text-[10px] font-mono hv-muted">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full hv-color-smooth"
+                    style={{ backgroundColor: eaws.color }}
+                  />
                   {activeSector.elevation ?? '—'}m · {activeSector.slopeAngle ?? '—'}° {activeSector.aspect || ''}
                 </div>
               )}
@@ -244,26 +220,35 @@ export default function CommandOverview({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2 border-t border-white/[0.07] pt-3 font-mono text-[11px]">
+          <div className="grid grid-cols-2 gap-2 border-t border-white/[0.10] pt-3 font-mono text-[11px]">
             <div>
               <span className="block font-sans text-[10px] hv-dim">Snowpack</span>
-              <span className="font-semibold tabular-nums hv-ink">
-                {w.snow_depth_cm ?? 0} cm
+              <span className="font-semibold hv-ink">
+                <AnimatedNumber value={w.snow_depth_cm ?? 0} decimals={0} suffix=" cm" />
               </span>
             </div>
             <div>
               <span className="block font-sans text-[10px] hv-dim">Temp</span>
-              <span className="font-semibold tabular-nums hv-ink">
-                {w.temperature != null ? `${w.temperature > 0 ? '+' : ''}${w.temperature}°C` : '—'}
+              <span className="font-semibold hv-ink">
+                {w.temperature != null ? (
+                  <AnimatedNumber
+                    value={w.temperature}
+                    decimals={1}
+                    prefix={w.temperature > 0 ? '+' : ''}
+                    suffix="°C"
+                  />
+                ) : (
+                  '—'
+                )}
               </span>
             </div>
           </div>
         </div>
 
-        {/* CENTER HERO: Dark Interactive Leaflet Map */}
+        {/* CENTER: Topological Map with Verified Zones Only */}
         <div className="lg:col-span-6">{mapSlot}</div>
 
-        {/* RIGHT RAIL: Action Pills + Thin-Stroke Circular Ring Gauges (Image 2 right column) */}
+        {/* RIGHT RAIL: Actions + Smooth Ring Gauges */}
         <div className="flex flex-col justify-between gap-5 lg:col-span-3">
           <div className="flex flex-wrap items-center justify-start gap-2 lg:justify-end">
             <button
@@ -294,125 +279,54 @@ export default function CommandOverview({
               value={aval.score ?? 0}
               color={eaws.color}
               label="Avalanche Danger"
-              sublabel={`EAWS ${eaws.level} · ${eaws.label}${
-                aval.calibratedProbability != null
-                  ? ` (${Math.round(aval.calibratedProbability * 100)}%)`
-                  : ''
-              }`}
+              sublabel={`EAWS ${eaws.level} · ${eaws.label}`}
             />
-            <div className="hidden lg:block h-px bg-white/[0.06] mx-6" />
+            <div className="hidden lg:block h-px bg-white/[0.08] mx-6" />
             <ThinRingGauge
               value={flood.score ?? 0}
-              color="#3B82F6"
+              color={Number(flood.score ?? 0) >= 60 ? '#EF4444' : '#3B82F6'}
               label="Snowmelt / GLOF"
-              sublabel={`${flood.level || 'Low'} · ${Number(flood.effectiveWaterMm ?? 0).toFixed(1)} mm eff.`}
+              sublabel={`${flood.level || 'Low'} · ${Number(flood.effectiveWaterMm ?? 0).toFixed(1)} mm`}
             />
           </div>
 
-          <div className="border-t border-white/[0.07] pt-3 text-center lg:text-right">
+          <div className="border-t border-white/[0.10] pt-3 text-center lg:text-right">
             <span className="text-[10px] font-mono hv-dim">
-              {activeSector?.source === 'xgboost-v2-calibrated'
-                ? 'Calibrated model'
-                : 'Live telemetry'}
+              {activeSector?.isHighSupport
+                ? 'High-support training zone'
+                : 'Low-data region estimate'}
             </span>
           </div>
         </div>
       </div>
 
-      {/* BOTTOM SPLIT STRIP (exact Image 2 bottom row: 360 Dot-Grid + 4 Top-Glow Status Cards) */}
-      <div className="grid grid-cols-1 gap-4 border-t border-white/[0.10] bg-[#05070B]/40 p-5 lg:grid-cols-12 lg:p-6">
-        {/* Left: 360° View by Sectors (Dot Grid) */}
-        <div className="lg:col-span-5 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold hv-ink">360° View by Sectors</span>
-            <button
-              type="button"
-              onClick={() => onNavigate('matrix')}
-              title="Open full sector table"
-              className="hv-subtle-btn inline-flex h-6 w-6 items-center justify-center rounded-full cursor-pointer"
-            >
-              <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
-
-          <div className="hv-dot-grid relative min-h-[168px] flex-1 overflow-hidden rounded-2xl border border-white/[0.10] bg-[#05070B]/60 p-3">
-            {villages.slice(0, 10).map((v, i) => {
-              const pos = GRID_SLOTS[i] || { x: 15 + ((i * 17) % 70), y: 20 + ((i * 23) % 60) };
-              const meta = getEawsMeta(v.avalancheRisk?.eawsLevel ?? 1);
-              const isSelected = activeSector && !activeSector.isCustom && activeSector.id === v.id;
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => onSelectSector(v.id)}
-                  title={`${v.name} — EAWS ${meta.level} ${meta.label} (${Number(v.avalancheRisk?.score ?? 0).toFixed(1)})`}
-                  style={{
-                    left: `${pos.x}%`,
-                    top: `${pos.y}%`,
-                    transform: 'translate(-50%, -50%)',
-                    borderColor: isSelected ? '#f4f7f6' : `${meta.color}88`,
-                    boxShadow: isSelected
-                      ? `0 0 0 3px ${meta.color}44, 0 0 18px ${meta.color}66`
-                      : `0 0 10px ${meta.color}33`,
-                  }}
-                  className="absolute flex h-7 w-7 items-center justify-center rounded-full border bg-[#0c1110] font-mono text-[10px] font-bold transition hover:scale-110 cursor-pointer"
-                >
-                  <span style={{ color: meta.color }}>{meta.level}</span>
-                </button>
-              );
-            })}
-
-            {/* Active Sector Callout Pill */}
-            {activeSector && (
-              <div className="pointer-events-none absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 rounded-full border border-white/10 bg-[#0d1211]/95 px-3 py-1 text-[10px] backdrop-blur-md">
-                <span className="inline-flex items-center gap-1.5 font-medium hv-ink truncate">
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: eaws.color }} />
-                  {activeSector.name}
-                </span>
-                <span className="font-mono hv-muted flex-shrink-0">
-                  {Number(aval.score ?? 0).toFixed(1)} · {eaws.label}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right: 4 Top-Glowing Alert Status Summary Cards */}
-        <div className="lg:col-span-7 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold hv-ink">Total Sectors by Alert Level</span>
-            <span className="font-mono text-[10px] hv-dim">Live EAWS distribution</span>
-          </div>
-
-          <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
-            {STATUS_CARDS.map(({ label, sub, count, color, glowClass, icon: Icon }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => onNavigate('matrix')}
-                className={`${glowClass} flex flex-col justify-between rounded-2xl border border-white/[0.08] p-4 text-left transition hover:border-white/20 cursor-pointer`}
+      {/* Full-width 4 Summary Cards (360° View by Sectors removed!) */}
+      <div className="grid grid-cols-2 gap-3 border-t border-white/[0.10] bg-[#05070B]/40 p-5 sm:grid-cols-4 lg:p-6">
+        {STATUS_CARDS.map(({ label, sub, value, decimals, suffix, color, glowClass, icon: Icon }) => (
+          <div
+            key={label}
+            className={`${glowClass} flex flex-col justify-between rounded-2xl border border-white/[0.10] p-4 text-left hv-color-smooth`}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg hv-color-smooth"
+                style={{ backgroundColor: `${color}22`, color }}
               >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: 'rgba(59,130,246,0.16)', color }}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="text-[11px] font-semibold hv-ink leading-tight">{label}</span>
-                </div>
+                <Icon className="w-3.5 h-3.5" />
+              </span>
+              <span className="text-[11px] font-semibold hv-ink leading-tight">{label}</span>
+            </div>
 
-                <div className="mt-6 space-y-0.5">
-                  <div className="text-[10px] hv-dim">{sub}</div>
-                  <div className="flex items-baseline gap-1 font-mono leading-none">
-                    <span className="text-3xl font-semibold tabular-nums hv-ink">{count}</span>
-                    <span className="text-xs hv-dim">/{total || '—'}</span>
-                  </div>
-                </div>
-              </button>
-            ))}
+            <div className="mt-5 space-y-0.5">
+              <div className="text-[10px] hv-dim truncate">
+                <AnimatedWord text={sub} />
+              </div>
+              <div className="font-mono text-2xl sm:text-3xl font-semibold leading-none hv-ink">
+                <AnimatedNumber value={value} decimals={decimals} suffix={suffix || ''} />
+              </div>
+            </div>
           </div>
-        </div>
+        ))}
       </div>
     </div>
   );

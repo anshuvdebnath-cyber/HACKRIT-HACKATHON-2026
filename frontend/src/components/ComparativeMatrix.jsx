@@ -1,206 +1,189 @@
-import React, { useState } from 'react';
-import { ArrowUpDown, Search, ArrowRight } from 'lucide-react';
-import { getEawsMeta } from '../services/riskService';
+import React, { useMemo, useState } from 'react';
+import { Search, ArrowUpRight, ShieldCheck } from 'lucide-react';
+import verifiedData from '../data/verifiedZones.json';
+import { AnimatedNumber } from './SmoothValue';
 
-export default function ComparativeMatrix({ villages = [], onSelectVillage, onSwitchToMap }) {
+const CLUSTERS = verifiedData.clusters || [];
+
+function getSupportMeta(events) {
+  if (events >= 10) return { label: 'Very High', color: '#EF4444', bg: 'rgba(239,68,68,0.16)', text: '#F4F7FB' };
+  if (events >= 5) return { label: 'High', color: '#F4F7FB', bg: 'rgba(244,247,251,0.14)', text: '#05070B' };
+  return { label: 'Moderate', color: '#3B82F6', bg: 'rgba(59,130,246,0.16)', text: '#F4F7FB' };
+}
+
+export default function ComparativeMatrix({ onInspectCluster }) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterTier, setFilterTier] = useState('ALL');
-  const [sortBy, setSortBy] = useState('score');
-  const [sortOrder, setSortOrder] = useState('desc');
+  const [tier, setTier] = useState('ALL');
 
-  const matchesFilter = (v) => {
-    const lvl = v.avalancheRisk?.eawsLevel ?? 1;
-    if (filterTier === 'HIGH') return lvl >= 4;
-    if (filterTier === 'CONSIDERABLE') return lvl === 3;
-    if (filterTier === 'LOWMOD') return lvl <= 2;
-    return true;
-  };
+  const maxEvents = Math.max(1, ...CLUSTERS.map((c) => c.events));
 
-  const filtered = villages.filter((v) => {
-    const q = searchTerm.trim().toLowerCase();
-    return (
-      (!q ||
-        v.name.toLowerCase().includes(q) ||
-        v.region.toLowerCase().includes(q) ||
-        (v.district || '').toLowerCase().includes(q)) &&
-      matchesFilter(v)
-    );
-  });
-
-  const getSortVal = (v) => {
-    if (sortBy === 'score') return v.avalancheRisk?.score ?? 0;
-    if (sortBy === 'prob') return v.avalancheRisk?.calibratedProbability ?? 0;
-    if (sortBy === 'snowpack') return v.weather?.snow_depth_cm ?? 0;
-    if (sortBy === 'snow72') return v.weather?.snowfall_72h_cm ?? 0;
-    if (sortBy === 'slope') return v.slopeAngle ?? 0;
-    if (sortBy === 'elev') return v.elevation ?? 0;
-    if (sortBy === 'flood') return v.floodRisk?.score ?? 0;
-    return 0;
-  };
-
-  const sorted = [...filtered].sort((a, b) =>
-    sortOrder === 'desc' ? getSortVal(b) - getSortVal(a) : getSortVal(a) - getSortVal(b)
-  );
-
-  const toggleSort = (key) => {
-    if (sortBy === key) setSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'));
-    else {
-      setSortBy(key);
-      setSortOrder('desc');
+  const countryStats = useMemo(() => {
+    const map = new Map();
+    for (const c of CLUSTERS) {
+      map.set(c.country, (map.get(c.country) || 0) + c.events);
     }
-  };
+    return [...map.entries()].sort((a, b) => b[1] - a[1]);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return CLUSTERS.filter((c) => {
+      const matchQ = !q || c.country.toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
+      const matchTier =
+        tier === 'ALL' ||
+        (tier === '10+' && c.events >= 10) ||
+        (tier === '5-9' && c.events >= 5 && c.events <= 9) ||
+        (tier === '2-4' && c.events <= 4);
+      return matchQ && matchTier;
+    });
+  }, [searchTerm, tier]);
 
   const FILTERS = [
-    { id: 'ALL', label: 'All', count: villages.length },
-    { id: 'HIGH', label: 'EAWS 4–5', count: villages.filter((v) => (v.avalancheRisk?.eawsLevel ?? 1) >= 4).length },
-    { id: 'CONSIDERABLE', label: 'EAWS 3', count: villages.filter((v) => v.avalancheRisk?.eawsLevel === 3).length },
-    { id: 'LOWMOD', label: 'EAWS 1–2', count: villages.filter((v) => (v.avalancheRisk?.eawsLevel ?? 1) <= 2).length },
+    { id: 'ALL', label: 'All', count: CLUSTERS.length },
+    { id: '10+', label: '10+ events', count: CLUSTERS.filter((c) => c.events >= 10).length },
+    { id: '5-9', label: '5–9', count: CLUSTERS.filter((c) => c.events >= 5 && c.events <= 9).length },
+    { id: '2-4', label: '2–4', count: CLUSTERS.filter((c) => c.events <= 4).length },
   ];
 
   return (
-    <div className="hv-panel p-6 space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-white/[0.08]">
-        <div>
-          <span className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-            Multi-Sector Matrix
-          </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink mt-0.5">
-            Himalayan Regional Risk Overview
-          </h2>
-          <p className="text-xs hv-muted">
-            Filters reflect live EAWS ratings. Static DGRE historical zones are listed separately.
-          </p>
+    <div className="space-y-5">
+      {/* Clean Overview Header */}
+      <div className="hv-panel p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink">
+              Verified Coverage Zones
+            </h2>
+            <p className="text-xs hv-muted">
+              Empirically supported regions with repeated historical avalanche records.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 hv-dim" />
+              <input
+                type="text"
+                placeholder="Filter country..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="hv-input rounded-full pl-9 pr-4 py-1.5 text-xs w-44"
+              />
+            </div>
+
+            <div className="hv-subtle rounded-full p-1 inline-flex flex-wrap gap-1">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setTier(f.id)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-medium hv-color-smooth cursor-pointer inline-flex items-center gap-1.5 ${
+                    tier === f.id ? 'hv-pill-white font-semibold' : 'hv-muted hover:text-[#F4F7FB]'
+                  }`}
+                >
+                  <span>{f.label}</span>
+                  <span className="font-mono text-[10px] opacity-75">{f.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 hv-dim" />
-            <input
-              type="text"
-              placeholder="Search sector..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="hv-input rounded-full pl-9 pr-4 py-1.5 text-xs w-48"
-            />
-          </div>
-          <div className="hv-subtle rounded-full p-1 flex flex-wrap gap-1">
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilterTier(f.id)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer inline-flex items-center gap-1.5 ${
-                  filterTier === f.id ? 'hv-pill-white font-semibold' : 'hv-muted hover:text-[#f4f7f6]'
-                }`}
+        {/* Regional summary strip */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 border-t border-white/[0.08] pt-4">
+          {countryStats.slice(0, 5).map(([country, events]) => (
+            <button
+              key={country}
+              type="button"
+              onClick={() => setSearchTerm(searchTerm === country ? '' : country)}
+              className={`hv-card hv-card-hover rounded-2xl p-3.5 text-left cursor-pointer hv-color-smooth ${
+                searchTerm.toLowerCase() === country.toLowerCase() ? 'border-[#3B82F6]' : ''
+              }`}
+            >
+              <div className="text-[11px] hv-muted truncate">{country}</div>
+              <div className="mt-1 flex items-baseline gap-1 font-mono">
+                <span className="text-xl font-semibold hv-ink">
+                  <AnimatedNumber value={events} />
+                </span>
+                <span className="text-[10px] hv-dim">events</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Airy Visual Zone Card Grid (replaces dense 11-column table) */}
+      {filtered.length === 0 ? (
+        <div className="hv-panel p-10 text-center text-xs hv-muted">
+          No verified zones match this filter.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filtered.map((c) => {
+            const meta = getSupportMeta(c.events);
+            const pct = Math.max(8, Math.round((c.events / maxEvents) * 100));
+            return (
+              <div
+                key={c.id}
+                className="hv-card hv-card-hover flex flex-col justify-between gap-4 p-4"
+                style={{ borderTop: `2px solid ${meta.color}` }}
               >
-                <span>{f.label}</span>
-                <span className="font-mono text-[10px] opacity-80">{f.count}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0 hv-color-smooth" style={{ color: meta.color }} />
+                      <h3 className="font-display text-base font-semibold hv-ink truncate">
+                        {c.country}
+                      </h3>
+                    </div>
+                    <div className="mt-0.5 font-mono text-[11px] hv-dim">
+                      {c.lat.toFixed(1)}°N, {c.lng.toFixed(1)}°E
+                    </div>
+                  </div>
+                  <span
+                    className="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold flex-shrink-0"
+                    style={{ backgroundColor: meta.color, color: meta.text }}
+                  >
+                    {c.events}
+                  </span>
+                </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-white/[0.10] bg-[#05070B]/55">
-        <table className="w-full text-left text-xs">
-          <thead className="text-[10px] font-mono uppercase tracking-wider font-semibold hv-dim border-b border-white/[0.08]">
-            <tr>
-              <th className="py-3 px-4">Sector</th>
-              <th className="py-3 px-3">Hist. Zone</th>
-              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('score')}>
-                <span className="inline-flex items-center gap-1">Live EAWS <ArrowUpDown className="w-3 h-3" /></span>
-              </th>
-              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('prob')}>
-                <span className="inline-flex items-center gap-1">Prob. <ArrowUpDown className="w-3 h-3" /></span>
-              </th>
-              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('snowpack')}>
-                <span className="inline-flex items-center gap-1">Snowpack <ArrowUpDown className="w-3 h-3" /></span>
-              </th>
-              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('snow72')}>
-                <span className="inline-flex items-center gap-1">72h Snow <ArrowUpDown className="w-3 h-3" /></span>
-              </th>
-              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('slope')}>
-                <span className="inline-flex items-center gap-1">Slope <ArrowUpDown className="w-3 h-3" /></span>
-              </th>
-              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('elev')}>
-                <span className="inline-flex items-center gap-1">Elev <ArrowUpDown className="w-3 h-3" /></span>
-              </th>
-              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('flood')}>
-                <span className="inline-flex items-center gap-1">Flood <ArrowUpDown className="w-3 h-3" /></span>
-              </th>
-              <th className="py-3 px-3">Top Driver</th>
-              <th className="py-3 px-4 text-right">Focus</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/[0.06]">
-            {sorted.length === 0 ? (
-              <tr>
-                <td colSpan={11} className="py-8 text-center hv-muted">
-                  No sectors match this live filter.
-                </td>
-              </tr>
-            ) : (
-              sorted.map((v) => {
-                const meta = getEawsMeta(v.avalancheRisk?.eawsLevel ?? 1);
-                return (
-                  <tr key={v.id} className="hover:bg-white/[0.035] transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="font-display text-sm font-semibold hv-ink">{v.name}</div>
-                      <div className="text-[11px] hv-dim">{v.region} · {v.district}</div>
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className="hv-subtle rounded-full px-2 py-0.5 text-[10px] font-mono hv-muted whitespace-nowrap">
-                        {v.dgreZone?.replace('DGRE ', '') || '—'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <span
-                          className="w-5 h-5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center"
-                          style={{
-                            backgroundColor: meta.color,
-                            color: meta.level === 5 ? '#05070B' : '#F4F7FB',
-                            boxShadow: meta.level >= 3 ? `0 0 8px ${meta.color}` : 'none',
-                          }}
-                        >
-                          {meta.level}
-                        </span>
-                        <span className="font-mono font-semibold" style={{ color: meta.color }}>
-                          {Number(v.avalancheRisk?.score ?? 0).toFixed(1)}
-                        </span>
-                        <span className="text-[11px] hv-muted">{meta.label}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono hv-ink">
-                      {Math.round((v.avalancheRisk?.calibratedProbability ?? 0) * 100)}%
-                    </td>
-                    <td className="py-3 px-3 font-mono hv-ink">{v.weather?.snow_depth_cm ?? 0} cm</td>
-                    <td className="py-3 px-3 font-mono hv-ink">{v.weather?.snowfall_72h_cm ?? 0} cm</td>
-                    <td className="py-3 px-3 font-mono font-semibold hv-ink">{v.slopeAngle}°</td>
-                    <td className="py-3 px-3 font-mono hv-muted">{v.elevation}m</td>
-                    <td className="py-3 px-3 font-mono hv-muted">{Number(v.floodRisk?.score ?? 0).toFixed(0)}</td>
-                    <td className="py-3 px-3 hv-muted max-w-[160px] truncate">
-                      {v.shapDrivers?.[0]?.name || 'No active snowpack'}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectVillage(v.id);
-                          onSwitchToMap();
-                        }}
-                        className="hv-pill-white inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
-                      >
-                        Focus <ArrowRight className="w-3 h-3" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="hv-dim">Data Density</span>
+                    <span className="font-mono font-semibold" style={{ color: meta.color }}>
+                      {meta.label}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full hv-color-smooth"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: meta.color,
+                        boxShadow: `0 0 10px ${meta.color}66`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-white/[0.08] pt-3">
+                  <div className="font-mono text-[11px] hv-muted">
+                    {c.elevation}m avg
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onInspectCluster?.(c)}
+                    className="hv-pill-white inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                  >
+                    Inspect <ArrowUpRight className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,22 +1,12 @@
 import React, { useState } from 'react';
-import {
-  RefreshCw,
-  ShieldAlert,
-  ChevronDown,
-  Menu,
-  X,
-  ArrowUpRight,
-} from 'lucide-react';
+import { RefreshCw, ShieldAlert, Menu, X } from 'lucide-react';
 import { NAV_ITEMS } from './navItems';
 
 export default function Header({
   activeTab,
   setActiveTab,
-  villages,
-  selectedVillageId,
   customLocation,
   onClearCustom,
-  onSelectVillage,
   alertCount,
   isRefreshing,
   onRefresh,
@@ -24,61 +14,40 @@ export default function Header({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isHome = activeTab === 'home';
 
-  // Image 1 ultra-minimal editorial top strip on Landing page
+  // Clean ultra-minimal Landing header: enlarged HimVigil heading top-left, no white pill, no right buttons
   if (isHome) {
     return (
       <header className="sticky top-0 z-[100] w-full">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-10">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="hv-pill-white inline-flex items-center rounded-full px-4 py-1 text-[12px] font-bold tracking-tight cursor-pointer flex-shrink-0"
+            className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.04em] text-[#F4F7FB] cursor-pointer hover:opacity-90 transition"
+            style={{ textShadow: '0 2px 18px rgba(5,7,11,0.55)' }}
           >
-            <span>HimVigil</span>
+            HimVigil
           </button>
-
-          <div className="hidden md:flex items-center text-[11px] font-medium tracking-wide hv-muted">
-            <span>Himalayan Avalanche &amp; Snowmelt Intelligence</span>
-          </div>
-
-          <div className="flex items-center gap-3 flex-shrink-0">
-            <span className="hidden sm:inline font-mono text-[11px] font-semibold hv-ink opacity-90">
-              {new Date().getFullYear()}
-            </span>
-            <button
-              type="button"
-              onClick={() => setActiveTab('map')}
-              className="hv-pill-dark inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-[11px] font-medium cursor-pointer"
-            >
-              <span>Console</span>
-              <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
         </div>
       </header>
     );
   }
 
-  // Image 2 matte obsidian Splunk-style single-row command bar
+  // Dashboard single-row translucent command bar
   return (
     <>
       <header className="sticky top-0 z-[100] w-full border-b border-white/[0.10] bg-[#05070B]/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-          {/* Left: Clean text-only brand wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="flex items-center flex-shrink-0 cursor-pointer text-left leading-none whitespace-nowrap"
+            className="font-display text-xl sm:text-2xl font-bold tracking-[-0.04em] hv-ink flex-shrink-0 cursor-pointer"
           >
-            <span className="font-display text-[19px] font-bold tracking-tight hv-ink">
-              HimVigil
-            </span>
+            HimVigil
           </button>
 
-          {/* Center: Compact matte dropdown-style nav pills (exact Image 2 rhythm) */}
           <nav
             aria-label="Main navigation"
-            className="hidden lg:flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1"
+            className="hidden lg:flex items-center gap-1 rounded-full border border-white/[0.10] bg-[#05070B]/50 p-1"
           >
             {NAV_ITEMS.map(({ id, label }) => {
               const active = activeTab === id;
@@ -87,10 +56,10 @@ export default function Header({
                   key={id}
                   type="button"
                   onClick={() => setActiveTab(id)}
-                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium tracking-tight transition cursor-pointer whitespace-nowrap ${
+                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium tracking-tight hv-color-smooth cursor-pointer whitespace-nowrap ${
                     active
                       ? 'hv-pill-white font-semibold'
-                      : 'text-[#a8b4b0] hover:text-[#f4f7f6] hover:bg-white/[0.06]'
+                      : 'text-[#F4F7FB]/70 hover:text-[#F4F7FB] hover:bg-white/[0.06]'
                   }`}
                 >
                   {label}
@@ -99,9 +68,7 @@ export default function Header({
             })}
           </nav>
 
-          {/* Right: Sector selector + Alert badge + Sync */}
           <div className="flex items-center gap-2 flex-shrink-0">
-
             {customLocation && (
               <button
                 type="button"
@@ -114,39 +81,14 @@ export default function Header({
               </button>
             )}
 
-            <div className="relative hidden md:block w-40 xl:w-48">
-              <label htmlFor="sector-select" className="sr-only">Select Sector</label>
-              <select
-                id="sector-select"
-                value={customLocation ? customLocation.id : selectedVillageId || ''}
-                onChange={(e) => {
-                  onSelectVillage(e.target.value);
-                  if (activeTab === 'home') setActiveTab('map');
-                }}
-                className="hv-input w-full appearance-none rounded-full pl-3.5 pr-8 py-1.5 text-[11px] font-medium cursor-pointer truncate"
-              >
-                {customLocation && (
-                  <option value={customLocation.id} className="bg-[#0d1211] text-[#f4f7f6]">
-                    Pin ({customLocation.lat.toFixed(2)}°, {customLocation.lng.toFixed(2)}°)
-                  </option>
-                )}
-                {villages.map((v) => (
-                  <option key={v.id} value={v.id} className="bg-[#0d1211] text-[#f4f7f6]">
-                    {v.name} · L{v.avalancheRisk?.eawsLevel ?? 1}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hv-muted" />
-            </div>
-
             {alertCount > 0 && (
               <button
                 type="button"
                 onClick={() => setActiveTab('matrix')}
-                className="hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold cursor-pointer border border-[#3B82F6]/45 bg-[#3B82F6]/20 text-[#F4F7FB] hover:bg-[#3B82F6]/30 transition"
-                title={`${alertCount} sectors at EAWS 3+ or High Flood`}
+                className="hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold cursor-pointer border border-[#EF4444]/55 bg-[#EF4444]/20 text-[#F4F7FB] hover:bg-[#EF4444]/30 hv-color-smooth"
+                title={`${alertCount} verified corridors at EAWS 4–5`}
               >
-                <ShieldAlert className="w-3.5 h-3.5" />
+                <ShieldAlert className="w-3.5 h-3.5 text-[#EF4444]" />
                 {alertCount}
               </button>
             )}
@@ -156,8 +98,8 @@ export default function Header({
                 type="button"
                 onClick={onRefresh}
                 disabled={isRefreshing}
-                aria-label="Sync live telemetry"
-                title="Refresh live Open-Meteo telemetry"
+                aria-label="Sync telemetry"
+                title="Refresh telemetry"
                 className="hv-subtle-btn inline-flex items-center justify-center rounded-full w-8 h-8 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -175,7 +117,6 @@ export default function Header({
           </div>
         </div>
 
-        {/* Mobile dropdown drawer */}
         {drawerOpen && (
           <nav className="hv-popover mx-4 mb-3 flex flex-col gap-1 rounded-2xl p-2.5 lg:hidden">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -188,8 +129,8 @@ export default function Header({
                     setActiveTab(id);
                     setDrawerOpen(false);
                   }}
-                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium transition cursor-pointer ${
-                    active ? 'hv-pill-white' : 'text-[#c2ceca] hover:bg-white/[0.06]'
+                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium hv-color-smooth cursor-pointer ${
+                    active ? 'hv-pill-white' : 'text-[#F4F7FB]/80 hover:bg-white/[0.06]'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -201,7 +142,6 @@ export default function Header({
         )}
       </header>
 
-      {/* Mobile Floating Bottom Bar */}
       <nav aria-label="Mobile navigation" className="fixed inset-x-3 bottom-3 z-[100] lg:hidden">
         <div className="hv-popover mx-auto grid max-w-md grid-cols-5 items-center gap-1 rounded-full p-1">
           {NAV_ITEMS.filter((n) => n.mobile).map(({ id, label, icon: Icon }) => {
@@ -211,7 +151,7 @@ export default function Header({
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition cursor-pointer ${
+                className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium hv-color-smooth cursor-pointer ${
                   active ? 'hv-pill-white' : 'hv-muted'
                 }`}
               >

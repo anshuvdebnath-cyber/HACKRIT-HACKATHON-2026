@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Activity, RefreshCw, WifiOff } from 'lucide-react';
-import { fetchLiveFeed } from '../services/riskService';
 
 gsap.registerPlugin(useGSAP);
 
@@ -35,11 +34,8 @@ function buildSmoothPath(coords) {
   return d;
 }
 
-export default function LiveFeedGraph({ sectorId = null, compact = false }) {
-  const [samples, setSamples] = useState([]);
+export default function LiveFeedGraph({ activeSector = null, compact = false }) {
   const [metricId, setMetricId] = useState('score');
-  const [status, setStatus] = useState('connecting'); // connecting | live | cached | offline
-  const [latestMeta, setLatestMeta] = useState(null);
   const [displayValue, setDisplayValue] = useState(null);
 
   const rootRef = useRef(null);
@@ -47,9 +43,41 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
   const pulseRef = useRef(null);
   const lineRef = useRef(null);
   const valueProxyRef = useRef({ v: 0 });
-  const mountedRef = useRef(true);
 
   const metric = METRICS.find((m) => m.id === metricId) || METRICS[0];
+
+  const wSrc = activeSector?.weather?.source || '';
+  const status = !activeSector
+    ? 'connecting'
+    : wSrc === 'open-meteo-live'
+      ? 'live'
+      : wSrc === 'open-meteo-stale-cache'
+        ? 'cached'
+        : 'offline';
+
+  const samples = React.useMemo(() => {
+    if (!activeSector) return [];
+    const point = {
+      time: activeSector.weather?.observationTime || '',
+      label: formatClock(activeSector.weather?.observationTime || ''),
+      score: Number(activeSector.avalancheRisk?.score ?? 0),
+      windMs: Number(activeSector.weather?.wind_speed_ms ?? 0),
+      tempC: activeSector.weather?.temperature != null ? Number(activeSector.weather.temperature) : null,
+    };
+    const hist = Array.isArray(activeSector.weather?.series72h) ? activeSector.weather.series72h : [];
+    if (hist.length >= 2) {
+      const seeded = hist.slice(-MAX_POINTS).map((p) => ({
+        time: p.time,
+        label: formatClock(p.time),
+        score: Number(activeSector.avalancheRisk?.score ?? 0),
+        windMs: Number(p.windMs ?? 0),
+        tempC: p.tempC != null ? Number(p.tempC) : null,
+      }));
+      seeded[seeded.length - 1] = point;
+      return seeded;
+    }
+    return [point];
+  }, [activeSector]);
 
   const restartProgressBar = () => {
     const el = progressRef.current;
@@ -67,51 +95,22 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
     );
   };
 
-  const pullSnapshot = async (force = false) => {
-    try {
-      const res = await fetchLiveFeed(sectorId, force);
-      if (!mountedRef.current) return;
-      if (!res || !res.sector) {
-        setStatus('offline');
-        restartProgressBar();
-        return;
-      }
-      const nextPoint = {
-        time: res.timestamp,
-        label: formatClock(res.sector.observationTime || res.timestamp),
-        score: Number(res.sector.score ?? 0),
-        windMs: Number(res.sector.windMs ?? 0),
-        tempC: res.sector.tempC != null ? Number(res.sector.tempC) : null,
-      };
-      setLatestMeta(res);
-      setStatus(
-        res.sector.weatherSource === 'open-meteo-live'
-          ? 'live'
-          : res.sector.weatherSource === 'open-meteo-stale-cache'
-            ? 'cached'
-            : 'offline'
-      );
-      setSamples((prev) => [...prev.slice(-(MAX_POINTS - 1)), nextPoint]);
-      restartProgressBar();
-    } catch {
-      if (!mountedRef.current) return;
-      setStatus('offline');
-      restartProgressBar();
-    }
-  };
-
   useEffect(() => {
-    mountedRef.current = true;
-    setSamples([]);
-    setStatus('connecting');
-    pullSnapshot(false);
-    const id = setInterval(() => pullSnapshot(false), POLL_INTERVAL_SEC * 1000);
-    return () => {
-      mountedRef.current = false;
-      clearInterval(id);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sectorId]);
+    restartProgressBar();
+  }, [activeSector?.id]);
+
+  const latestMeta = activeSector
+    ? {
+        sector: {
+          name: activeSector.fullName || activeSector.name,
+          observationTime: activeSector.weather?.observationTime,
+        },
+      }
+    : null;
+
+  const pullSnapshot = () => {
+    restartProgressBar();
+  };
 
   const activeValues = samples
     .map((s) => metric.get(s))
@@ -247,8 +246,8 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
           )}
           <button
             type="button"
-            onClick={() => pullSnapshot(true)}
-            title="Refresh now"
+            onClick={pullSnapshot}
+            title="Restart sync timer"
             className="hv-subtle-btn inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />

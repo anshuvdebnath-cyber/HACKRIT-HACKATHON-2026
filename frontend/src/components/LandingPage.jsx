@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -7,71 +7,68 @@ import {
   CloudSnow,
   Mountain,
   Brain,
-  Droplets,
+  ShieldAlert,
+  ChevronRight,
   BookOpen,
-  ShieldCheck,
-  SlidersHorizontal,
-  Activity,
 } from 'lucide-react';
-import { EAWS_SCALE, getEawsMeta } from '../services/riskService';
-import LiveFeedGraph from './LiveFeedGraph';
+import { EAWS_SCALE } from '../services/riskService';
+import { AnimatedNumber, AnimatedWord } from './SmoothValue';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-const CAPABILITIES = [
+const PIPELINE_STAGES = [
   {
+    id: 'weather',
+    step: '01',
     icon: CloudSnow,
-    title: '7-Day Rolling SI Telemetry',
-    desc: 'Live Open-Meteo ERA5-Land meteorological forcing in exact SI units (m/s, cm, mm) with lapse-rate & hypsometric correction.',
+    title: 'Weather Forcing',
+    accent: '#3B82F6',
+    summary: 'Rolling 7-day meteorological history adjusted for exact elevation.',
+    inputs: ['Temperature & Dewpoint', 'Snowfall (24h / 72h / 7d)', 'Wind Speed & Direction', 'Rainfall & Pressure'],
+    output: 'Lapse-corrected SI atmospheric state',
   },
   {
+    id: 'terrain',
+    step: '02',
     icon: Mountain,
-    title: 'Horn 3×3 DEM Terrain',
-    desc: 'Central-difference 9-point kernel on Copernicus DEM GLO-90 deriving true slope angle, aspect bearing, curvature & wind loading.',
+    title: 'Terrain Geometry',
+    accent: '#60A5FA',
+    summary: '3×3 digital elevation analysis captures true slope steepness & wind loading.',
+    inputs: ['9-Point DEM Grid', 'Horn Slope Angle (°)', 'Aspect Bearing', 'Curvature & Relief'],
+    output: 'Physical terrain multiplier & leeward index',
   },
   {
+    id: 'model',
+    step: '03',
     icon: Brain,
-    title: 'Calibrated XGBoost v2',
-    desc: 'Trained on exact-date HiAVALDB snow avalanches and same-coordinate snow-covered hard negatives with Leave-Season-Out CV.',
+    title: 'Hazard Inference',
+    accent: '#F4F7FB',
+    summary: 'Calibrated gradient-boosted classifier trained on verified historical avalanches.',
+    inputs: ['25 Atmospheric Features', 'Hard Snow-Covered Negatives', 'Isotonic Calibration', 'Physical Zero Guards'],
+    output: 'Calibrated release probability & EAWS 1–5',
   },
   {
-    icon: Droplets,
-    title: 'TreeSHAP & SWE Runoff',
-    desc: 'Unmodified signed pred_contribs log-odds drivers paired with a snowpack-bounded degree-day melt & GLOF runoff model.',
+    id: 'explain',
+    step: '04',
+    icon: ShieldAlert,
+    title: 'Explain & Alert',
+    accent: '#EF4444',
+    summary: 'Actionable driver breakdown paired with snowmelt runoff and dispatch bulletins.',
+    inputs: ['Signed TreeSHAP Drivers', 'Active Slab Problem Tags', 'SWE-Bounded Snowmelt', 'Verified Zone Check'],
+    output: 'Transparent sector danger bulletin',
   },
 ];
 
-function MiniRing({ value = 0, color = '#3B82F6', size = 40 }) {
-  const r = 16;
-  const c = 2 * Math.PI * r;
-  const pct = Math.min(100, Math.max(0, Number(value) || 0));
-  const offset = c - (pct / 100) * c;
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" className="-rotate-90 flex-shrink-0">
-      <circle cx="20" cy="20" r={r} stroke="rgba(255,255,255,0.1)" strokeWidth="2.5" fill="none" />
-      <circle
-        cx="20"
-        cy="20"
-        r={r}
-        stroke={color}
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={offset}
-        fill="none"
-      />
-    </svg>
-  );
-}
-
-export default function LandingPage({
-  villages = [],
-  modelCard = null,
-  modelStatus = null,
-  onNavigate,
-  onSelectSector,
-}) {
+export default function LandingPage({ modelCard = null, onNavigate }) {
   const rootRef = useRef(null);
+  const [activeStageIdx, setActiveStageIdx] = useState(0);
+  const [activeEawsIdx, setActiveEawsIdx] = useState(2); // Start on Level 3 Considerable
+  const stageDetailRef = useRef(null);
+  const eawsDetailRef = useRef(null);
+
+  const stage = PIPELINE_STAGES[activeStageIdx];
+  const eaws = EAWS_SCALE[activeEawsIdx];
+  const eawsBarPct = (eaws.level / 5) * 100;
 
   useGSAP(
     () => {
@@ -79,23 +76,23 @@ export default function LandingPage({
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
         tl.from('.hv-hero-anim', {
-          y: 30,
+          y: 34,
           autoAlpha: 0,
-          duration: 0.78,
-          stagger: 0.09,
+          duration: 0.85,
+          stagger: 0.1,
         });
 
-        gsap.set('.hv-reveal', { y: 26, autoAlpha: 0 });
+        gsap.set('.hv-reveal', { y: 28, autoAlpha: 0 });
         ScrollTrigger.batch('.hv-reveal', {
-          start: 'top 88%',
+          start: 'top 86%',
           once: true,
           onEnter: (batch) =>
             gsap.to(batch, {
               y: 0,
               autoAlpha: 1,
-              duration: 0.62,
-              ease: 'power2.out',
-              stagger: 0.07,
+              duration: 0.72,
+              ease: 'power3.out',
+              stagger: 0.08,
               overwrite: true,
             }),
         });
@@ -105,287 +102,376 @@ export default function LandingPage({
     { scope: rootRef }
   );
 
-  const alertCount = villages.filter(
-    (v) => (v.avalancheRisk?.eawsLevel ?? 1) >= 3 || v.floodRisk?.level === 'High'
-  ).length;
-  const highest = [...villages].sort(
-    (a, b) => (b.avalancheRisk?.score ?? 0) - (a.avalancheRisk?.score ?? 0)
-  )[0];
+  // Fluid stage panel transition on selection
+  useGSAP(
+    () => {
+      if (!stageDetailRef.current) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          stageDetailRef.current,
+          { y: 12, autoAlpha: 0 },
+          { y: 0, autoAlpha: 1, duration: 0.42, ease: 'power3.out', overwrite: true }
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: rootRef, dependencies: [activeStageIdx] }
+  );
+
+  // Fluid EAWS panel transition on selection
+  useGSAP(
+    () => {
+      if (!eawsDetailRef.current) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          eawsDetailRef.current,
+          { y: 10, autoAlpha: 0 },
+          { y: 0, autoAlpha: 1, duration: 0.4, ease: 'power3.out', overwrite: true }
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: rootRef, dependencies: [activeEawsIdx] }
+  );
+
   const cvAuc = modelCard?.cv_benchmark_group_kfold?.xgboost_v2?.oof_roc_auc;
   const totalPos = modelCard?.dataset_summary?.total_positives;
-  const mlOnline = Boolean(modelStatus?.connected && modelStatus?.modelLoaded);
 
   return (
-    <div ref={rootRef} className="space-y-16 pb-10">
-      {/* IMAGE 1 EDITORIAL HERO — Open dark canvas letting the live grainy drifting orbs breathe */}
-      <section className="flex min-h-[calc(100dvh-110px)] flex-col justify-end pb-6 pt-16 sm:pb-10 lg:pb-12">
+    <div ref={rootRef} className="space-y-20 pb-14">
+      {/* MINIMAL EDITORIAL HERO */}
+      <section className="flex min-h-[calc(100dvh-110px)] flex-col justify-end pb-8 pt-16 sm:pb-12">
         <div className="space-y-6">
-          <div className="hv-hero-anim flex flex-wrap items-center gap-3 text-xs font-medium tracking-wide text-[#c8d4d0]">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#06090e]/60 px-3 py-1 text-[11px] font-mono text-[#eef4f2] backdrop-blur-md">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{
-                  backgroundColor: mlOnline ? '#3B82F6' : 'rgba(244,247,251,0.5)',
-                  boxShadow: mlOnline ? '0 0 8px rgba(59,130,246,0.9)' : 'none',
-                }}
-              />
-              {mlOnline ? 'Live Monitoring' : 'Offline Preview'}
-            </span>
-          </div>
-
-          {/* Signature Image 1 massive bold white headline + large circular white arrow button */}
           <div className="hv-hero-anim flex flex-wrap items-center gap-4 sm:gap-7">
             <h1
-              className="font-display text-[clamp(3.2rem,9.2vw,7.4rem)] font-bold tracking-[-0.045em] leading-[0.94] text-[#f8faf9]"
-              style={{ textShadow: '0 6px 36px rgba(0,0,0,0.45)' }}
+              className="font-display text-[clamp(3.2rem,9.2vw,7.6rem)] font-bold tracking-[-0.045em] leading-[0.94] text-[#F4F7FB]"
+              style={{ textShadow: '0 6px 36px rgba(5,7,11,0.5)' }}
             >
               Avalanche Watch
             </h1>
             <button
               type="button"
               onClick={() => onNavigate('map')}
-              aria-label="Open Risk Map Command Console"
+              aria-label="Open Risk Map"
               title="Open Risk Map"
               className="group hv-pill-white inline-flex h-[clamp(3.4rem,6.6vw,5.6rem)] w-[clamp(3.4rem,6.6vw,5.6rem)] items-center justify-center rounded-full flex-shrink-0 cursor-pointer transition-transform duration-300 hover:scale-105"
             >
-              <ArrowUpRight className="h-[46%] w-[46%] text-[#050608] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" strokeWidth={2.2} />
+              <ArrowUpRight
+                className="h-[46%] w-[46%] text-[#05070B] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                strokeWidth={2.2}
+              />
             </button>
           </div>
 
-          {/* Image 1 horizontal hairline divider row */}
-          <div className="hv-hero-anim flex flex-col gap-4 border-t border-white/25 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="hv-hero-anim border-t border-white/25 pt-5">
             <p
-              className="max-w-xl text-sm sm:text-[15px] leading-relaxed text-[#e0e8e6]"
-              style={{ textShadow: '0 2px 14px rgba(0,0,0,0.55)' }}
+              className="text-base sm:text-lg font-medium text-[#F4F7FB]/90"
+              style={{ textShadow: '0 2px 14px rgba(5,7,11,0.55)' }}
             >
-              Real-time Himalayan avalanche forecasting, Horn 3×3 terrain analysis, signed TreeSHAP explanations, and SWE-bounded snowmelt monitoring.
+              Real-time Himalayan avalanche forecasting.
             </p>
-
-            <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => onNavigate('map')}
-                className="hv-pill-white inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold cursor-pointer"
-              >
-                Open Command Map
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('simulator')}
-                className="hv-pill-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                What-If Lab
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('model')}
-                className="hv-pill-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Model Card
-              </button>
-            </div>
           </div>
+        </div>
+      </section>
 
-          {/* Crisp minimal telemetry strip */}
-          <div
-            className="hv-hero-anim grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/20 pt-5 sm:grid-cols-4"
-            style={{ textShadow: '0 1px 12px rgba(0,0,0,0.65)' }}
-          >
-            <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#b4c3bf]">
-                Sectors Live
-              </div>
-              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#f8faf9]">
-                {villages.length || '—'}
-              </div>
-              <div className="text-[11px] text-[#cdd8d5]">Himalayan corridors</div>
-            </div>
+      {/* INTERACTIVE PIPELINE STRUCTURE DIAGRAM */}
+      <section className="hv-reveal space-y-6">
+        <div>
+          <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight hv-ink">
+            Engineered for scientific honesty
+          </h2>
+        </div>
 
-            <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#b4c3bf]">
-                EAWS 3+ Alerts
-              </div>
+        <div className="hv-panel p-5 sm:p-8 space-y-6">
+          {/* Connected horizontal stepped flow nodes */}
+          <div className="relative grid grid-cols-1 gap-3 md:grid-cols-4 md:gap-0">
+            {/* Animated connecting rail behind desktop nodes */}
+            <div className="hidden md:block absolute left-[12.5%] right-[12.5%] top-7 h-[2px] bg-white/10">
               <div
-                className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums"
-                style={{ color: alertCount > 0 ? '#3B82F6' : '#F4F7FB' }}
-              >
-                {villages.length ? alertCount : '—'}
-              </div>
-              <div className="truncate text-[11px] text-[#cdd8d5]">
-                {highest ? `Peak: ${highest.name}` : 'Syncing feed'}
-              </div>
+                className="h-full hv-color-smooth"
+                style={{
+                  width: `${(activeStageIdx / (PIPELINE_STAGES.length - 1)) * 100}%`,
+                  background: `linear-gradient(90deg, #3B82F6, ${stage.accent})`,
+                  boxShadow: `0 0 12px ${stage.accent}88`,
+                  transition: 'width 0.6s cubic-bezier(0.22, 1, 0.36, 1), background 0.6s ease',
+                }}
+              />
             </div>
 
-            <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#b4c3bf]">
-                OOF ROC-AUC
-              </div>
-              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#f8faf9]">
-                {cvAuc != null ? cvAuc.toFixed(3) : '—'}
-              </div>
-              <div className="text-[11px] text-[#cdd8d5]">Leave-season-out CV</div>
-            </div>
-
-            <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#b4c3bf]">
-                Verified Positives
-              </div>
-              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#f8faf9]">
-                {totalPos != null ? totalPos : '—'}
-              </div>
-              <div className="text-[11px] text-[#cdd8d5]">HiAVALDB events</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* BELOW THE FOLD — Image 2 Matte Obsidian Operational Cards */}
-      <section className="space-y-5">
-        <div className="flex flex-col gap-2 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] hv-dim">
-              Pipeline Architecture
-            </p>
-            <h2 className="mt-1 font-display text-2xl sm:text-4xl font-semibold tracking-tight hv-ink">
-              Engineered for scientific honesty
-            </h2>
-          </div>
-          <p className="max-w-md text-xs sm:text-sm hv-muted">
-            Zero fabricated defaults, exact SI parity from API to TreeSHAP, and physically bounded snowmelt runoff.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {CAPABILITIES.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="hv-reveal hv-card hv-card-hover p-5 space-y-3">
-              <div className="hv-subtle inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#3B82F6]">
-                <Icon className="w-5 h-5" />
-              </div>
-              <h3 className="font-display text-lg font-semibold hv-ink">{title}</h3>
-              <p className="text-xs leading-relaxed hv-muted">{desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* LIVE 10-SECOND TELEMETRY STREAM */}
-      <section className="hv-reveal">
-        <LiveFeedGraph sectorId={villages[0]?.id || null} compact />
-      </section>
-
-      {/* LIVE CORRIDOR SNAPSHOT with Image 2 thin ring gauges */}
-      {villages.length > 0 && (
-        <section className="space-y-5">
-          <div className="flex items-end justify-between border-b border-white/[0.08] pb-4">
-            <div>
-              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] hv-dim">
-                <Activity className="w-3 h-3 text-[#3B82F6]" /> Live Telemetry
-              </p>
-              <h2 className="mt-1 font-display text-2xl sm:text-3xl font-semibold tracking-tight hv-ink">
-                Current corridor conditions
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('matrix')}
-              className="hv-pill-dark inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium cursor-pointer"
-            >
-              All {villages.length} sectors <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
-            {villages.slice(0, 5).map((v) => {
-              const lvl = v.avalancheRisk?.eawsLevel ?? 1;
-              const score = Number(v.avalancheRisk?.score ?? 0);
-              const meta = getEawsMeta(lvl);
+            {PIPELINE_STAGES.map((s, idx) => {
+              const Icon = s.icon;
+              const isActive = idx === activeStageIdx;
+              const isPast = idx < activeStageIdx;
               return (
                 <button
-                  key={v.id}
+                  key={s.id}
                   type="button"
-                  onClick={() => {
-                    onSelectSector(v.id);
-                    onNavigate('map');
-                  }}
-                  className="hv-reveal hv-card hv-card-hover p-4 text-left space-y-3 cursor-pointer"
+                  onClick={() => setActiveStageIdx(idx)}
+                  className="group relative z-10 flex flex-col items-center text-center gap-3 p-2 cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-[15px] font-semibold hv-ink">
-                        {v.name}
-                      </div>
-                      <div className="truncate text-[11px] hv-dim">{v.region}</div>
-                    </div>
-                    <MiniRing value={score} color={meta.color} />
+                  <div
+                    className="flex h-14 w-14 items-center justify-center rounded-full border hv-color-smooth"
+                    style={{
+                      backgroundColor: isActive ? s.accent : isPast ? 'rgba(59,130,246,0.22)' : 'rgba(5,7,11,0.8)',
+                      borderColor: isActive ? s.accent : isPast ? '#3B82F6' : 'rgba(244,247,251,0.2)',
+                      color: isActive && s.accent === '#F4F7FB' ? '#05070B' : '#F4F7FB',
+                      boxShadow: isActive ? `0 0 28px ${s.accent}66` : 'none',
+                      transform: isActive ? 'scale(1.08)' : 'scale(1)',
+                      transition: 'transform 0.4s cubic-bezier(0.22,1,0.36,1), background-color 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease',
+                    }}
+                  >
+                    <Icon className="w-5 h-5" />
                   </div>
-                  <div className="flex items-baseline justify-between border-t border-white/[0.06] pt-2.5 font-mono">
-                    <div>
-                      <span className="text-lg font-semibold tabular-nums hv-ink">
-                        {score.toFixed(0)}
-                      </span>
-                      <span className="text-[11px] hv-dim"> /100</span>
-                    </div>
-                    <span
-                      className="text-[10px] font-semibold uppercase tracking-wide"
-                      style={{ color: meta.color }}
+                  <div className="space-y-0.5">
+                    <div
+                      className="font-mono text-[10px] tracking-[0.16em] hv-color-smooth"
+                      style={{ color: isActive ? s.accent : 'rgba(244,247,251,0.48)' }}
                     >
-                      L{meta.level} {meta.label}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] font-mono hv-muted">
-                    <span>Pack {v.weather?.snow_depth_cm ?? 0} cm</span>
-                    <span>{v.slopeAngle}°</span>
+                      STEP {s.step}
+                    </div>
+                    <div className="font-display text-sm sm:text-[15px] font-semibold hv-ink">
+                      {s.title}
+                    </div>
                   </div>
                 </button>
               );
             })}
           </div>
-        </section>
-      )}
 
-      {/* EAWS 5-LEVEL SCALE */}
-      <section className="hv-reveal hv-panel p-6 sm:p-7 space-y-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] hv-dim">
-              Standardized Scale
-            </p>
-            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight hv-ink">
-              EAWS 5-Level Danger Ratings
-            </h2>
+          {/* Interactive detail panel */}
+          <div
+            ref={stageDetailRef}
+            className="hv-card grid grid-cols-1 gap-6 p-6 md:grid-cols-12 md:items-center hv-color-smooth"
+            style={{ borderColor: `${stage.accent}55` }}
+          >
+            <div className="md:col-span-5 space-y-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full hv-color-smooth"
+                  style={{
+                    backgroundColor: `${stage.accent}24`,
+                    color: stage.accent === '#F4F7FB' ? '#F4F7FB' : stage.accent,
+                  }}
+                >
+                  Stage {stage.step} / 04
+                </span>
+              </div>
+              <h3 className="font-display text-2xl font-semibold hv-ink">
+                <AnimatedWord text={stage.title} />
+              </h3>
+              <p className="text-sm hv-muted leading-relaxed">{stage.summary}</p>
+            </div>
+
+            <div className="md:col-span-4 space-y-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                Key Inputs
+              </div>
+              <ul className="space-y-1.5">
+                {stage.inputs.map((inp) => (
+                  <li key={inp} className="flex items-center gap-2 text-xs hv-ink">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full flex-shrink-0 hv-color-smooth"
+                      style={{ backgroundColor: stage.accent }}
+                    />
+                    {inp}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="md:col-span-3 flex flex-col justify-between gap-4 border-t border-white/10 pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-5">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                  Output
+                </div>
+                <div className="mt-1 text-sm font-medium hv-ink leading-snug">{stage.output}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveStageIdx((i) => (i + 1) % PIPELINE_STAGES.length)}
+                className="hv-pill-dark inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium cursor-pointer"
+              >
+                Next Stage
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
+
+          {/* Real verification figures cleanly integrated */}
+          {(cvAuc != null || totalPos != null) && (
+            <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-4 sm:grid-cols-4">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                  Verified Events
+                </div>
+                <div className="mt-1 font-mono text-xl font-semibold hv-ink">
+                  <AnimatedNumber value={totalPos} />
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                  Cross-Val ROC-AUC
+                </div>
+                <div className="mt-1 font-mono text-xl font-semibold text-[#3B82F6]">
+                  <AnimatedNumber value={cvAuc} decimals={3} />
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                  Terrain Kernel
+                </div>
+                <div className="mt-1 font-mono text-xl font-semibold hv-ink">3 × 3</div>
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                  Danger Levels
+                </div>
+                <div className="mt-1 font-mono text-xl font-semibold text-[#EF4444]">1 – 5</div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* INTERACTIVE EAWS 5-LEVEL DANGER RATINGS */}
+      <section className="hv-reveal hv-panel p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight hv-ink">
+            EAWS 5-Level Danger Ratings
+          </h2>
           <button
             type="button"
             onClick={() => onNavigate('safety')}
             className="hv-pill-dark inline-flex items-center gap-2 self-start rounded-full px-4 py-2 text-xs font-medium cursor-pointer sm:self-auto"
           >
             <BookOpen className="w-3.5 h-3.5" />
-            Field Safety &amp; Helplines
+            Field Safety Guide
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {EAWS_SCALE.map((t) => (
-            <div key={t.level} className="hv-card p-4 space-y-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold"
+        {/* Clickable 5-segment spectrum bar with smooth Blue → White → Red transitions */}
+        <div className="grid grid-cols-5 gap-2">
+          {EAWS_SCALE.map((t, idx) => {
+            const selected = idx === activeEawsIdx;
+            return (
+              <button
+                key={t.level}
+                type="button"
+                onClick={() => setActiveEawsIdx(idx)}
+                className="group flex flex-col gap-2 text-left cursor-pointer"
+              >
+                <div
+                  className="h-3 rounded-full hv-color-smooth"
                   style={{
                     backgroundColor: t.color,
-                    color: t.level === 5 ? '#05070B' : '#F4F7FB',
-                    boxShadow: t.level >= 3 ? `0 0 12px ${t.color}` : 'none',
+                    opacity: selected ? 1 : 0.28,
+                    boxShadow: selected ? `0 0 18px ${t.color}99` : 'none',
+                    transform: selected ? 'scaleY(1.25)' : 'scaleY(1)',
+                    transition: 'opacity 0.45s ease, box-shadow 0.5s ease, transform 0.35s cubic-bezier(0.22,1,0.36,1), background-color 0.5s ease',
                   }}
-                >
-                  {t.level}
+                />
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="font-mono text-xs font-bold hv-color-smooth"
+                    style={{ color: selected ? t.color : 'rgba(244,247,251,0.48)' }}
+                  >
+                    {t.level}
+                  </span>
+                  <span
+                    className={`text-xs truncate hv-color-smooth ${
+                      selected ? 'font-semibold hv-ink' : 'hv-dim group-hover:hv-muted'
+                    }`}
+                  >
+                    {t.label}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Rating Live Detail Panel */}
+        <div
+          ref={eawsDetailRef}
+          className="hv-card p-6 space-y-5 hv-color-smooth"
+          style={{
+            borderColor: eaws.border,
+            background: `radial-gradient(ellipse 70% 80% at 10% 0%, ${eaws.bg}, transparent 68%), rgba(5,7,11,0.68)`,
+          }}
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div
+                className="flex h-16 w-16 flex-shrink-0 flex-col items-center justify-center rounded-2xl hv-color-smooth"
+                style={{
+                  backgroundColor: eaws.color,
+                  color: eaws.level === 3 ? '#05070B' : '#F4F7FB',
+                  boxShadow: `0 0 28px ${eaws.color}66`,
+                }}
+              >
+                <span className="font-mono text-[9px] uppercase tracking-wider opacity-85">
+                  Level
                 </span>
-                <span className="font-display text-sm font-semibold hv-ink">{t.label}</span>
+                <span className="font-mono text-3xl font-bold leading-none">
+                  <AnimatedNumber value={eaws.level} />
+                </span>
               </div>
-              <p className="text-[11px] leading-relaxed hv-muted">{t.brief}</p>
+              <div>
+                <h3
+                  className="font-display text-2xl sm:text-3xl font-bold hv-color-smooth"
+                  style={{ color: eaws.color }}
+                >
+                  <AnimatedWord text={eaws.label} />
+                </h3>
+                <p className="text-sm hv-muted mt-0.5">{eaws.brief}</p>
+              </div>
             </div>
-          ))}
+
+            <div className="sm:text-right space-y-1 flex-shrink-0">
+              <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                Index Band
+              </div>
+              <div className="font-mono text-xl font-semibold hv-ink">
+                <AnimatedWord text={eaws.scoreRange} />
+              </div>
+            </div>
+          </div>
+
+          {/* Smooth animated intensity bar */}
+          <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full hv-color-smooth"
+              style={{
+                width: `${eawsBarPct}%`,
+                backgroundColor: eaws.color,
+                boxShadow: `0 0 14px ${eaws.color}88`,
+                transition: 'width 0.55s cubic-bezier(0.22,1,0.36,1), background-color 0.55s ease',
+              }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3">
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                Trigger Likelihood
+              </div>
+              <p className="text-xs leading-relaxed hv-ink">{eaws.trigger}</p>
+            </div>
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                Terrain Exposure
+              </div>
+              <p className="text-xs leading-relaxed hv-ink">{eaws.terrain}</p>
+            </div>
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.14em] hv-dim">
+                Recommended Action
+              </div>
+              <p className="text-xs leading-relaxed hv-ink">{eaws.action}</p>
+            </div>
+          </div>
         </div>
       </section>
     </div>

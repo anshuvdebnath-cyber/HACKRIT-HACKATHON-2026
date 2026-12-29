@@ -15,6 +15,9 @@
   :root {
     --bg-void: #05070B;
     --accent: #3B82F6;
+    --danger: #EF4444;
+    --danger-soft: rgba(239, 68, 68, 0.16);
+    --danger-border: rgba(239, 68, 68, 0.48);
     --accent-soft: rgba(59, 130, 246, 0.16);
     --accent-border: rgba(59, 130, 246, 0.42);
     --ink: #F4F7FB;
@@ -177,28 +180,39 @@
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.20);
 }
 
-/* Unified 3-color top ambient washes for status summary cards */
+/* Smooth global color transition for fluid Blue ↔ White ↔ Red state shifts */
+.hv-color-smooth {
+  transition:
+    color 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    fill 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Unified Blue / White / Red top ambient washes for status summary cards */
 .hv-glow-low {
   background:
-    radial-gradient(ellipse 85% 58% at 50% -10%, rgba(244, 247, 251, 0.12), transparent 72%),
+    radial-gradient(ellipse 85% 58% at 50% -10%, rgba(59, 130, 246, 0.18), transparent 72%),
     var(--card-bg);
 }
 
 .hv-glow-mid {
   background:
-    radial-gradient(ellipse 85% 58% at 50% -10%, rgba(59, 130, 246, 0.20), transparent 72%),
+    radial-gradient(ellipse 85% 58% at 50% -10%, rgba(59, 130, 246, 0.28), transparent 72%),
     var(--card-bg);
 }
 
 .hv-glow-high {
   background:
-    radial-gradient(ellipse 85% 58% at 50% -10%, rgba(59, 130, 246, 0.34), transparent 72%),
+    radial-gradient(ellipse 85% 58% at 50% -10%, rgba(244, 247, 251, 0.20), transparent 72%),
     var(--card-bg);
 }
 
 .hv-glow-peak {
   background:
-    radial-gradient(ellipse 85% 58% at 50% -10%, rgba(244, 247, 251, 0.24), transparent 72%),
+    radial-gradient(ellipse 85% 58% at 50% -10%, rgba(239, 68, 68, 0.28), transparent 72%),
     var(--card-bg);
 }
 

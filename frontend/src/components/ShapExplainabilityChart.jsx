@@ -30,7 +30,7 @@ export default function ShapExplainabilityChart({
         label: isRealShap ? 'SHAP Log-Odds Impact' : 'Physics Contribution',
         data: topDrivers.map((d) => Number(d.shap ?? d.importance ?? 0)),
         backgroundColor: topDrivers.map((d) =>
-          Number(d.shap ?? 0) >= 0 ? 'rgba(59, 130, 246, 0.90)' : 'rgba(244, 247, 251, 0.42)'
+          Number(d.shap ?? 0) >= 0 ? 'rgba(239, 68, 68, 0.88)' : 'rgba(59, 130, 246, 0.82)'
         ),
         borderRadius: 5,
         barThickness: 13,
@@ -135,9 +135,9 @@ export default function ShapExplainabilityChart({
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     {inc ? (
-                      <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0 text-[#3B82F6]" />
+                      <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0 text-[#EF4444]" />
                     ) : (
-                      <ArrowDownRight className="w-3.5 h-3.5 flex-shrink-0 text-[#F4F7FB]/65" />
+                      <ArrowDownRight className="w-3.5 h-3.5 flex-shrink-0 text-[#3B82F6]" />
                     )}
                     <span className="font-medium hv-ink truncate">{d.name}</span>
                     {d.value != null && (
@@ -148,7 +148,7 @@ export default function ShapExplainabilityChart({
                   </div>
                   <span
                     className="font-mono font-semibold tabular-nums flex-shrink-0"
-                    style={{ color: inc ? '#3B82F6' : 'rgba(244,247,251,0.75)' }}
+                    style={{ color: inc ? '#EF4444' : '#3B82F6' }}
                   >
                     {inc ? '+' : ''}
                     {Number(d.shap ?? 0).toFixed(3)}
@@ -162,7 +162,7 @@ export default function ShapExplainabilityChart({
 
       <p className="text-[11px] hv-dim mt-auto leading-relaxed">
         {isRealShap
-          ? 'Unmodified XGBoost v2 TreeSHAP log-odds. Glacier Blue raises release probability; Snow White stabilizes.'
+          ? 'Unmodified XGBoost v2 TreeSHAP log-odds. Red raises release probability; Blue stabilizes.'
           : 'Physics fallback breakdown shown when the Python ML service is disconnected.'}
       </p>
     </div>

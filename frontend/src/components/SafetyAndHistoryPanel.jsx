@@ -94,10 +94,10 @@ export default function SafetyAndHistoryPanel() {
         </div>
 
         <div className="lg:col-span-5 space-y-5">
-          <div className="hv-panel hv-glow-high p-6 space-y-3">
+          <div className="hv-panel hv-glow-peak p-6 space-y-3">
             <div className="pb-3 border-b border-white/[0.08]">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-                <PhoneCall className="w-3.5 h-3.5 text-[#3B82F6]" /> Emergency Response
+                <PhoneCall className="w-3.5 h-3.5 text-[#EF4444]" /> Emergency Response
               </span>
               <h3 className="font-display text-xl font-semibold hv-ink mt-0.5">
                 Indian Himalayan Helplines
@@ -110,7 +110,7 @@ export default function SafetyAndHistoryPanel() {
                     <div className="text-xs font-semibold hv-ink">{h.org}</div>
                     <div className="text-[11px] hv-dim">{h.note}</div>
                   </div>
-                  <span className="font-mono font-bold text-[11px] px-2.5 py-1 rounded-full flex-shrink-0 border border-[#3B82F6]/45 bg-[#3B82F6]/20 text-[#F4F7FB]">
+                  <span className="font-mono font-bold text-[11px] px-2.5 py-1 rounded-full flex-shrink-0 border border-[#EF4444]/55 bg-[#EF4444]/20 text-[#F4F7FB]">
                     {h.num}
                   </span>
                 </div>
@@ -120,7 +120,7 @@ export default function SafetyAndHistoryPanel() {
 
           <div className="hv-panel p-6 space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
-              <ShieldAlert className="w-4 h-4 text-[#3B82F6]" /> If Caught in a Slide
+              <ShieldAlert className="w-4 h-4 text-[#EF4444]" /> If Caught in a Slide
             </div>
             <ul className="list-disc list-inside text-xs hv-muted space-y-1.5 leading-relaxed">
               <li>Escape diagonally off the slab path toward ridges or sturdy trees if possible.</li>
