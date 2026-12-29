@@ -7,7 +7,9 @@
 
 const axios = require('axios');
 
-const ML_SERVICE_URL = (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const RAW_ML_URL = (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+// Avoid Windows IPv6 localhost (::1) 2-second fallback stall when connecting to local uvicorn
+const ML_SERVICE_URL = RAW_ML_URL.replace(/^http:\/\/localhost(?=:|\/|$)/i, 'http://127.0.0.1');
 
 function classifyEaws(score, snowDepthCm, slopeAngle) {
   if (snowDepthCm < 3 || slopeAngle <= 1) {

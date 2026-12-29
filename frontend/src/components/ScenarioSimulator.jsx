@@ -37,18 +37,24 @@ function SliderRow({ label, value, display, min, max, step = 1, onChange, hint }
 }
 
 export default function ScenarioSimulator({ baseVillage }) {
-  const initFromBase = () => ({
-    snow_depth_cm: Math.round(baseVillage?.weather?.snow_depth_cm ?? 65),
-    snowfall_24h_cm: Math.round(baseVillage?.weather?.snowfall_24h_cm ?? 10),
-    snowfall_72h_cm: Math.round(baseVillage?.weather?.snowfall_72h_cm ?? 22),
-    wind_max_ms: Math.round(baseVillage?.weather?.wind_max_ms ?? 9),
-    temp_mean_c: Math.round(baseVillage?.weather?.temp_mean_c ?? -5),
-    rain_24h_mm: Math.round(baseVillage?.weather?.rain_24h_mm ?? 0),
-    slope_angle: Math.round(baseVillage?.slopeAngle ?? 38),
-    aspect_deg: Math.round(baseVillage?.aspectDeg ?? 45),
-    wind_direction_deg: Math.round(baseVillage?.weather?.wind_direction_deg ?? 225),
-    month: 2,
-  });
+  const initFromBase = () => {
+    const obsDate = baseVillage?.weather?.observationTime
+      ? new Date(baseVillage.weather.observationTime)
+      : new Date();
+    const obsMonth = Number.isNaN(obsDate.getTime()) ? new Date().getMonth() + 1 : obsDate.getMonth() + 1;
+    return {
+      snow_depth_cm: Math.round(baseVillage?.weather?.snow_depth_cm ?? 0),
+      snowfall_24h_cm: Math.round(baseVillage?.weather?.snowfall_24h_cm ?? 0),
+      snowfall_72h_cm: Math.round(baseVillage?.weather?.snowfall_72h_cm ?? 0),
+      wind_max_ms: Math.round(baseVillage?.weather?.wind_max_ms ?? 0),
+      temp_mean_c: Math.round(baseVillage?.weather?.temp_mean_c ?? 0),
+      rain_24h_mm: Math.round(baseVillage?.weather?.rain_24h_mm ?? 0),
+      slope_angle: Math.round(baseVillage?.slopeAngle ?? 0),
+      aspect_deg: Math.round(baseVillage?.aspectDeg ?? 0),
+      wind_direction_deg: Math.round(baseVillage?.weather?.wind_direction_deg ?? 0),
+      month: obsMonth,
+    };
+  };
 
   const [params, setParams] = useState(initFromBase);
   const [activePreset, setActivePreset] = useState(null);

@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   RefreshCw,
 } from 'lucide-react';
-import { fetchHistory, getEawsMeta } from '../services/riskService';
+import { fetchHistory, getEawsMeta, EAWS_SCALE } from '../services/riskService';
 
 const CHECKLIST = [
   { item: 'Carry avalanche transceiver (457 kHz), probe, and metal shovel on every tour above treeline.', tag: 'Gear' },
@@ -27,13 +27,10 @@ const HELPLINES = [
   { org: 'J&K / Ladakh Emergency Control', num: '1077', note: 'Gulmarg, Zojila, Dras highway closures' },
 ];
 
-const DECISION_RULES = [
-  { lvl: 1, action: 'Low: Generally safe conditions. Maintain standard winter awareness on extreme terrain.' },
-  { lvl: 2, action: 'Moderate: Careful route-finding on steep (30°–45°) wind-loaded or sun-warmed slopes.' },
-  { lvl: 3, action: 'Considerable: Dangerous conditions. Avoid steep leeward slopes & heavy storm loading.' },
-  { lvl: 4, action: 'High: Stay off all avalanche terrain and runout zones. Natural releases likely.' },
-  { lvl: 5, action: 'Very High: Suspend travel across exposed highways/villages; follow official evacuations.' },
-];
+const DECISION_RULES = EAWS_SCALE.map((t) => ({
+  lvl: t.level,
+  action: `${t.label}: ${t.brief}`,
+}));
 
 export default function SafetyAndHistoryPanel() {
   const [history, setHistory] = useState([]);

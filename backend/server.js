@@ -45,8 +45,15 @@ app.use((err, _req, res, _next) => {
 });
 
 if (require.main === module) {
-  app.listen(PORT, '127.0.0.1', () => {
-    console.log(`HimVigil API v2 listening on http://127.0.0.1:${PORT}`);
+  const server = app.listen(PORT, () => {
+    console.log(`HimVigil API v2 listening on http://localhost:${PORT} (http://127.0.0.1:${PORT})`);
+  });
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`[ERR] Port ${PORT} is already in use. Stop the existing backend process or set PORT to a free port.`);
+      process.exit(1);
+    }
+    throw err;
   });
 }
 

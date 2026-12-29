@@ -115,24 +115,24 @@ function applyElevationCorrection(tempRawC, dewRawC, pressRawHpa, modelElev, tar
     !Number.isFinite(targetElev)
   ) {
     const t = tempRawC ?? 0;
-    const d = dewRawC != null ? Math.min(dewRawC, t) : t - 3;
-    return { tempC: t, dewC: d, pressHpa: pressRawHpa ?? 700, corrected: false };
+    const d = dewRawC != null ? Math.min(dewRawC, t) : null;
+    return { tempC: t, dewC: d, pressHpa: pressRawHpa ?? null, corrected: false };
   }
 
   const dz = Number(targetElev) - Number(modelElev); // positive if target is higher than grid
   if (Math.abs(dz) <= 50) {
-    const d = dewRawC != null ? Math.min(dewRawC, tempRawC) : tempRawC - 3;
-    return { tempC: tempRawC, dewC: d, pressHpa: pressRawHpa ?? 700, corrected: false };
+    const d = dewRawC != null ? Math.min(dewRawC, tempRawC) : null;
+    return { tempC: tempRawC, dewC: d, pressHpa: pressRawHpa ?? null, corrected: false };
   }
 
   // Standard environmental lapse rate: -6.5°C per 1000m ascent
   const tempAdj = tempRawC - dz * 0.0065;
   // Dewpoint lapse rate: ~-2.0°C per 1000m, strictly clamped <= air temp
-  const dewBase = dewRawC != null ? dewRawC - dz * 0.002 : tempAdj - 3;
-  const dewAdj = Math.min(dewBase, tempAdj);
+  const dewBase = dewRawC != null ? dewRawC - dz * 0.002 : null;
+  const dewAdj = dewBase != null ? Math.min(dewBase, tempAdj) : null;
 
   // Hypsometric pressure adjustment using mean layer temperature
-  let pressAdj = pressRawHpa ?? 700;
+  let pressAdj = pressRawHpa ?? null;
   if (pressRawHpa != null && pressRawHpa > 100) {
     const meanTempK = Math.max(200, ((tempRawC + tempAdj) / 2) + 273.15);
     pressAdj = pressRawHpa * Math.exp((-9.80665 * 0.0289644 * dz) / (8.3144598 * meanTempK));
@@ -269,10 +269,10 @@ function normalizeWeatherData(apiData, targetElevation = null) {
     temp_max_c: round1(tempMax24),
     temp_min_c: round1(tempMin24),
     temp_trend_72h_c: round1(tempTrend72),
-    dewpoint_c: round1(elevAdj.dewC),
-    rh_pct: round1(current.relative_humidity_2m ?? mean(rh24, 70)),
-    humidity: Math.round(current.relative_humidity_2m ?? mean(rh24, 70)),
-    pressure_hpa: round1(elevAdj.pressHpa),
+    dewpoint_c: elevAdj.dewC != null ? round1(elevAdj.dewC) : null,
+    rh_pct: current.relative_humidity_2m != null ? round1(current.relative_humidity_2m) : (rh24.length ? round1(mean(rh24)) : null),
+    humidity: current.relative_humidity_2m != null ? Math.round(current.relative_humidity_2m) : (rh24.length ? Math.round(mean(rh24)) : null),
+    pressure_hpa: elevAdj.pressHpa != null ? round1(elevAdj.pressHpa) : null,
 
     wind_speed_ms: round1(windNowMs),
     wind_mean_ms: round1(windMeanMs),

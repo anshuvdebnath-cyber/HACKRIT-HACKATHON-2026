@@ -269,7 +269,8 @@ def build_feature_dict(req: PredictRequest) -> dict[str, float]:
     t_min = min(t_min, t_mean)
     t_swing = max(0.0, t_max - t_min)
 
-    dew = float(req.dewpoint_c if req.dewpoint_c is not None else t_mean - 3.0)
+    medians = schema.get("medians") or {}
+    dew = float(req.dewpoint_c if req.dewpoint_c is not None else medians.get("dewpoint_c", t_mean - 3.0))
     dew = min(dew, t_mean)  # physical clamp: dewpoint cannot exceed air temperature
 
     sf24 = float(max(0.0, req.snowfall_24h_cm))
@@ -303,8 +304,8 @@ def build_feature_dict(req: PredictRequest) -> dict[str, float]:
         "temp_swing_c": t_swing,
         "temp_trend_72h_c": float(req.temp_trend_72h_c or 0.0),
         "dewpoint_c": dew,
-        "rh_pct": float(np.clip(req.rh_pct if req.rh_pct is not None else 70.0, 0.0, 100.0)),
-        "pressure_hpa": float(np.clip(req.pressure_hpa if req.pressure_hpa is not None else 680.0, 250.0, 1100.0)),
+        "rh_pct": float(np.clip(req.rh_pct if req.rh_pct is not None else medians.get("rh_pct", 70.0), 0.0, 100.0)),
+        "pressure_hpa": float(np.clip(req.pressure_hpa if req.pressure_hpa is not None else medians.get("pressure_hpa", 680.0), 250.0, 1100.0)),
         "snowfall_24h_cm": sf24,
         "snowfall_48h_cm": sf48,
         "snowfall_72h_cm": sf72,
