@@ -1,26 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { Activity, RefreshCw, WifiOff, Terminal, ChevronDown, ChevronUp } from 'lucide-react';
+import { Activity, RefreshCw, WifiOff } from 'lucide-react';
 import { fetchLiveFeed } from '../services/riskService';
 
 gsap.registerPlugin(useGSAP);
 
-const POLL_INTERVAL_SEC = 5;
-const MAX_POINTS = 28;
+const POLL_INTERVAL_SEC = 15 * 60; // Sync every 15 minutes with Open-Meteo observation cycle
+const MAX_POINTS = 24;
 
 const METRICS = [
   { id: 'score', label: 'Avalanche Index', unit: '/100', get: (p) => p.score },
   { id: 'windMs', label: 'Wind Speed', unit: 'm/s', get: (p) => p.windMs },
   { id: 'tempC', label: 'Temperature', unit: '°C', get: (p) => p.tempC },
-  { id: 'latencyMs', label: 'API Latency', unit: 'ms', get: (p) => p.latencyMs },
 ];
 
 function formatClock(iso) {
-  if (!iso) return '--:--:--';
+  if (!iso) return '--:--';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '--:--:--';
-  return d.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  if (Number.isNaN(d.getTime())) return '--:--';
+  return d.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit' });
 }
 
 function buildSmoothPath(coords) {
@@ -38,8 +37,6 @@ function buildSmoothPath(coords) {
 
 export default function LiveFeedGraph({ sectorId = null, compact = false }) {
   const [samples, setSamples] = useState([]);
-  const [logs, setLogs] = useState([]);
-  const [showLogs, setShowLogs] = useState(!compact);
   const [metricId, setMetricId] = useState('score');
   const [status, setStatus] = useState('connecting'); // connecting | live | cached | offline
   const [latestMeta, setLatestMeta] = useState(null);
@@ -54,7 +51,6 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
 
   const metric = METRICS.find((m) => m.id === metricId) || METRICS[0];
 
-  // Smooth 5-second GSAP countdown bar
   const restartProgressBar = () => {
     const el = progressRef.current;
     if (!el) return;
@@ -72,7 +68,6 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
   };
 
   const pullSnapshot = async (force = false) => {
-    const reqT0 = performance.now();
     try {
       const res = await fetchLiveFeed(sectorId, force);
       if (!mountedRef.current) return;
@@ -81,19 +76,14 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
         restartProgressBar();
         return;
       }
-      const roundTripMs = Math.round(performance.now() - reqT0);
       const nextPoint = {
         time: res.timestamp,
-        label: formatClock(res.timestamp),
+        label: formatClock(res.sector.observationTime || res.timestamp),
         score: Number(res.sector.score ?? 0),
         windMs: Number(res.sector.windMs ?? 0),
         tempC: res.sector.tempC != null ? Number(res.sector.tempC) : null,
-        latencyMs: Number(res.latencyMs ?? roundTripMs),
       };
-      setLatestMeta({ ...res, clientRoundTripMs: roundTripMs });
-      if (Array.isArray(res.logs)) {
-        setLogs(res.logs);
-      }
+      setLatestMeta(res);
       setStatus(
         res.sector.weatherSource === 'open-meteo-live'
           ? 'live'
@@ -135,7 +125,7 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
         if (latestVal != null) {
           gsap.to(valueProxyRef.current, {
             v: latestVal,
-            duration: 0.65,
+            duration: 0.7,
             ease: 'power2.out',
             onUpdate: () => {
               setDisplayValue(valueProxyRef.current.v);
@@ -146,7 +136,7 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
           gsap.fromTo(
             pulseRef.current,
             { scale: 0.8, autoAlpha: 0.9 },
-            { scale: 2.35, autoAlpha: 0, duration: 0.9, ease: 'power2.out' }
+            { scale: 2.35, autoAlpha: 0, duration: 0.95, ease: 'power2.out' }
           );
         }
         if (lineRef.current) {
@@ -179,7 +169,6 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
 
   const minRaw = validSamples.length ? Math.min(...validSamples.map(metric.get)) : 0;
   const maxRaw = validSamples.length ? Math.max(...validSamples.map(metric.get)) : 100;
-  const isFlat = validSamples.length >= 2 && Math.abs(maxRaw - minRaw) < 0.001;
   const span = Math.max(metricId === 'score' ? 10 : metricId === 'tempC' ? 2 : 5, maxRaw - minRaw);
   const yMin = minRaw - span * 0.25;
   const yMax = maxRaw + span * 0.25;
@@ -203,16 +192,15 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
 
   const statusLabel =
     status === 'live'
-      ? `LIVE · ${POLL_INTERVAL_SEC}s`
+      ? 'LIVE'
       : status === 'cached'
-        ? `CACHED · ${POLL_INTERVAL_SEC}s`
+        ? 'CACHED'
         : status === 'offline'
           ? 'OFFLINE'
-          : 'CONNECTING';
+          : 'SYNCING';
 
   return (
     <div ref={rootRef} className="hv-panel overflow-hidden p-5 space-y-4">
-      {/* Header Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -231,14 +219,12 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
               {statusLabel}
             </span>
             <span className="text-[11px] font-mono hv-dim">
-              {latestMeta?.sector?.name || 'Syncing sector'}
-              {latestMeta?.latencyMs != null ? ` · server ${latestMeta.latencyMs}ms` : ''}
-              {latestMeta?.sector?.cacheAgeSec != null ? ` · cache ${latestMeta.sector.cacheAgeSec}s` : ''}
+              {latestMeta?.sector?.name || 'Loading sector'}
             </span>
           </div>
           <h3 className="font-display text-lg sm:text-xl font-semibold hv-ink flex items-center gap-2">
             <Activity className="w-4 h-4 text-[#3B82F6]" />
-            Real-Time Telemetry Stream
+            Telemetry Trend
           </h3>
         </div>
 
@@ -259,22 +245,10 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
               ))}
             </div>
           )}
-          {!compact && (
-            <button
-              type="button"
-              onClick={() => setShowLogs((s) => !s)}
-              className="hv-pill-dark inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-mono cursor-pointer"
-              title="Toggle live backend & Open-Meteo logs"
-            >
-              <Terminal className="w-3 h-3 text-[#3B82F6]" />
-              <span>Logs ({logs.length})</span>
-              {showLogs ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => pullSnapshot(true)}
-            title="Force fresh Open-Meteo fetch now"
+            title="Refresh now"
             className="hv-subtle-btn inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -282,7 +256,6 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
         </div>
       </div>
 
-      {/* Big Live Readout + Smooth SVG Graph */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-center">
         <div className="lg:col-span-3 space-y-1">
           <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
@@ -290,33 +263,15 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
           </div>
           <div className="flex items-baseline gap-1.5 font-mono leading-none">
             <span className="text-3xl sm:text-4xl font-semibold tabular-nums hv-ink">
-              {displayValue != null
-                ? metricId === 'latencyMs'
-                  ? Math.round(displayValue)
-                  : displayValue.toFixed(1)
-                : '—'}
+              {displayValue != null ? displayValue.toFixed(1) : '—'}
             </span>
             <span className="text-xs hv-dim">{metric.unit}</span>
           </div>
           <div className="text-[10px] font-mono hv-muted pt-1">
-            {samples.length} live {samples.length === 1 ? 'sample' : 'samples'} · obs{' '}
             {latestMeta?.sector?.observationTime
-              ? String(latestMeta.sector.observationTime).replace('T', ' ').slice(5, 16)
-              : '—'}
+              ? `Obs ${String(latestMeta.sector.observationTime).replace('T', ' ').slice(5, 16)}`
+              : 'Awaiting observation'}
           </div>
-          {isFlat && metricId !== 'latencyMs' && (
-            <div className="text-[10px] hv-dim leading-snug pt-1">
-              Line is flat because real weather hasn&apos;t shifted since the last Open-Meteo obs (~15m updates). Try{' '}
-              <button
-                type="button"
-                onClick={() => setMetricId('latencyMs')}
-                className="text-[#3B82F6] underline underline-offset-2 cursor-pointer"
-              >
-                API Latency
-              </button>{' '}
-              to see live per-tick variation.
-            </div>
-          )}
         </div>
 
         <div className="lg:col-span-9 rounded-2xl border border-white/10 bg-[#05070B]/65 p-3">
@@ -325,9 +280,7 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
               className="flex items-center justify-center text-xs font-mono hv-dim"
               style={{ height: `${H}px` }}
             >
-              {status === 'offline'
-                ? `Backend /api/live-feed unreachable — retrying every ${POLL_INTERVAL_SEC}s…`
-                : 'Waiting for first live API reading…'}
+              {status === 'offline' ? 'Telemetry unavailable' : 'Loading observation…'}
             </div>
           ) : (
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" style={{ height: `${H}px` }}>
@@ -410,54 +363,10 @@ export default function LiveFeedGraph({ sectorId = null, compact = false }) {
         </div>
       </div>
 
-      {/* Live Backend & Open-Meteo Data Fetch Log Console */}
-      {!compact && showLogs && (
-        <div className="rounded-2xl border border-white/10 bg-[#05070B]/78 p-3.5 space-y-2">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.12em] hv-dim border-b border-white/[0.08] pb-1.5">
-            <span className="inline-flex items-center gap-1.5">
-              <Terminal className="w-3 h-3 text-[#3B82F6]" />
-              Live Backend &amp; Open-Meteo Fetch Logs
-            </span>
-            <span>
-              uptime {latestMeta?.serverUptimeSec != null ? `${latestMeta.serverUptimeSec}s` : '—'} ·{' '}
-              {latestMeta?.network?.mlOnline ? 'ML online' : 'ML offline'}
-            </span>
-          </div>
-          {logs.length === 0 ? (
-            <div className="py-2 text-[11px] font-mono hv-dim">
-              Restart backend (`npm run dev:all`) if logs do not appear here yet.
-            </div>
-          ) : (
-            <div className="max-h-36 overflow-y-auto space-y-1 font-mono text-[10.5px] leading-snug pr-1">
-              {logs.map((entry) => (
-                <div key={entry.id} className="flex items-start gap-2">
-                  <span className="hv-dim flex-shrink-0">{String(entry.time || '').slice(11, 19)}</span>
-                  <span
-                    className="flex-shrink-0 font-semibold"
-                    style={{
-                      color: entry.tag === 'OPEN-METEO' ? '#3B82F6' : '#F4F7FB',
-                      opacity: entry.level === 'warn' || entry.level === 'error' ? 1 : 0.85,
-                    }}
-                  >
-                    [{entry.tag}]
-                  </span>
-                  <span className="hv-muted break-all">{entry.message}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Footer note + smooth 5s GSAP countdown progress bar */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono hv-dim">
-          <span>Polls /api/live-feed every {POLL_INTERVAL_SEC}s · Open-Meteo upstream cached 60s</span>
-          <span>
-            {latestMeta?.sector?.cacheAgeSec != null
-              ? `Cache age: ${latestMeta.sector.cacheAgeSec}s`
-              : 'Cache age: —'}
-          </span>
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] font-mono hv-dim">
+          <span>Auto-updates every 15 min</span>
+          <span>{samples.length} readings</span>
         </div>
         <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
           <div

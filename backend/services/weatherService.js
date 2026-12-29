@@ -21,8 +21,8 @@ const axios = require('axios');
 const { addLog } = require('./logService');
 
 const weatherCache = new Map();
-// Freshness window: 60s keeps live 10s polling responsive without hitting Open-Meteo 429 limits.
-const WEATHER_CACHE_TTL = 60 * 1000;
+// 15-minute upstream freshness window matching Open-Meteo's ~15m observation cadence.
+const WEATHER_CACHE_TTL = 15 * 60 * 1000;
 
 // Prefer IPv4 keep-alive sockets to avoid transient Windows IPv6 DNS ENOTFOUND hiccups.
 const openMeteoClient = axios.create({

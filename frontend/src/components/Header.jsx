@@ -18,12 +18,10 @@ export default function Header({
   onClearCustom,
   onSelectVillage,
   alertCount,
-  modelStatus,
   isRefreshing,
   onRefresh,
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const mlOnline = Boolean(modelStatus?.connected && modelStatus?.modelLoaded);
   const isHome = activeTab === 'home';
 
   // Image 1 ultra-minimal editorial top strip on Landing page
@@ -39,18 +37,8 @@ export default function Header({
             <span>HimVigil</span>
           </button>
 
-          <div className="hidden md:flex items-center gap-4 text-[11px] font-medium tracking-wide hv-muted">
+          <div className="hidden md:flex items-center text-[11px] font-medium tracking-wide hv-muted">
             <span>Himalayan Avalanche &amp; Snowmelt Intelligence</span>
-            <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{
-                backgroundColor: mlOnline ? '#3B82F6' : 'rgba(244,247,251,0.45)',
-                boxShadow: mlOnline ? '0 0 8px rgba(59,130,246,0.9)' : 'none',
-              }}
-            />
-            <span className="font-mono text-[10px]">
-              {mlOnline ? `XGB v${modelStatus.version || '2'} LIVE` : 'PHYSICS ENGINE'}
-            </span>
           </div>
 
           <div className="flex items-center gap-3 flex-shrink-0">
@@ -80,13 +68,10 @@ export default function Header({
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="flex flex-col flex-shrink-0 cursor-pointer text-left leading-none whitespace-nowrap"
+            className="flex items-center flex-shrink-0 cursor-pointer text-left leading-none whitespace-nowrap"
           >
             <span className="font-display text-[19px] font-bold tracking-tight hv-ink">
               HimVigil
-            </span>
-            <span className="text-[9px] font-mono uppercase tracking-[0.14em] hv-dim mt-0.5">
-              command v2
             </span>
           </button>
 
@@ -114,21 +99,8 @@ export default function Header({
             })}
           </nav>
 
-          {/* Right: Sector selector + ML status + Alert badge + Sync */}
+          {/* Right: Sector selector + Alert badge + Sync */}
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span
-              className="hv-subtle hidden xl:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-mono font-medium whitespace-nowrap"
-              title={modelStatus?.service || 'Inference status'}
-            >
-              <span
-                className="w-1.5 h-1.5 rounded-full"
-                style={{
-                  backgroundColor: mlOnline ? '#3B82F6' : 'rgba(244,247,251,0.45)',
-                  boxShadow: mlOnline ? '0 0 8px rgba(59,130,246,0.9)' : 'none',
-                }}
-              />
-              {mlOnline ? `XGB v${modelStatus.version || '2'}` : 'PHYSICS'}
-            </span>
 
             {customLocation && (
               <button

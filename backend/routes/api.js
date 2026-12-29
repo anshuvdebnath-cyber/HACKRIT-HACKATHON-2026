@@ -5,10 +5,10 @@ const { getLiveWeather, fetchBatchWeather, getTerrainMetrics } = require('../ser
 const { predictRisk, getModelStatus, getModelCard } = require('../services/mlClient');
 const { calculateHydrologicalFloodRisk } = require('../services/floodService');
 const { recordEvaluation, getHistory } = require('../services/historyService');
-const { addLog, getLogs } = require('../services/logService');
+const { addLog } = require('../services/logService');
 
 const predictionCache = new Map();
-const CACHE_TTL_MS = 30 * 1000;
+const CACHE_TTL_MS = 15 * 60 * 1000;
 
 const COMPASS_TO_DEG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
 
@@ -149,7 +149,7 @@ router.get('/villages', async (req, res) => {
   }
 });
 
-// 1.5 GET /api/live-feed — lightweight real-time polling endpoint for 10s live dashboard stream
+// 1.5 GET /api/live-feed — 15-minute telemetry snapshot (logs print to terminal only)
 router.get('/live-feed', async (req, res) => {
   const startedAt = Date.now();
   try {
@@ -157,7 +157,7 @@ router.get('/live-feed', async (req, res) => {
     const force = req.query.refresh === 'true';
     const weatherMap = await fetchBatchWeather(VILLAGES, force);
     const all = await Promise.all(
-      VILLAGES.map(v => computeVillageTelemetry(v, weatherMap.get(v.id), false))
+      VILLAGES.map(v => computeVillageTelemetry(v, weatherMap.get(v.id), force))
     );
     const target = all.find(v => v.id === requestedId) || all[0] || null;
     const peak = [...all].sort((a, b) => (b.avalancheRisk?.score ?? 0) - (a.avalancheRisk?.score ?? 0))[0] || null;
@@ -173,13 +173,11 @@ router.get('/live-feed', async (req, res) => {
     const cacheAge = target?.weather?.cacheAgeSec ?? null;
     addLog(
       'LIVE-FEED',
-      `${target?.name || 'n/a'} · score=${Number(target?.avalancheRisk?.score ?? 0).toFixed(1)} · wind=${target?.weather?.wind_speed_ms ?? 0}m/s · temp=${target?.weather?.temperature ?? '—'}°C · ${cacheAge === 0 ? 'FRESH' : `CACHE(${cacheAge ?? '?'}s)`} · ${latencyMs}ms`
+      `${target?.name || 'n/a'} · score=${Number(target?.avalancheRisk?.score ?? 0).toFixed(1)} · wind=${target?.weather?.wind_speed_ms ?? 0}m/s · temp=${target?.weather?.temperature ?? '—'}°C · obs=${target?.weather?.observationTime || 'n/a'} · ${cacheAge === 0 ? 'FRESH' : `CACHE(${cacheAge ?? '?'}s)`} · ${latencyMs}ms`
     );
 
     res.json({
       timestamp: new Date().toISOString(),
-      latencyMs,
-      serverUptimeSec: Math.round(process.uptime()),
       sector: target
         ? {
             id: target.id,
@@ -194,9 +192,7 @@ router.get('/live-feed', async (req, res) => {
             snowDepthCm: target.weather?.snow_depth_cm ?? 0,
             snowfall24hCm: target.weather?.snowfall_24h_cm ?? 0,
             observationTime: target.weather?.observationTime || null,
-            weatherSource: target.weather?.source || 'unavailable',
-            cacheAgeSec: cacheAge,
-            modelSource: target.source
+            weatherSource: target.weather?.source || 'unavailable'
           }
         : null,
       network: {
@@ -207,21 +203,12 @@ router.get('/live-feed', async (req, res) => {
         peakSector: peak ? peak.name : null,
         mlOnline: Boolean(mlStatus?.connected && mlStatus?.modelLoaded),
         weatherLive: all.some(v => v.weather?.source === 'open-meteo-live')
-      },
-      logs: getLogs(16)
+      }
     });
   } catch (err) {
     addLog('LIVE-FEED', `Error: ${err.message}`, 'error');
     res.status(500).json({ error: 'Live feed snapshot unavailable' });
   }
-});
-
-// 1.6 GET /api/logs — real-time backend & Open-Meteo fetch log ring buffer
-router.get('/logs', (req, res) => {
-  res.json({
-    timestamp: new Date().toISOString(),
-    logs: getLogs(req.query.limit || 40)
-  });
 });
 
 // 2. GET /api/risk/:villageId  (strict 404 for unknown sector!)

@@ -312,8 +312,8 @@ export default function CommandOverview({
           <div className="border-t border-white/[0.07] pt-3 text-center lg:text-right">
             <span className="text-[10px] font-mono hv-dim">
               {activeSector?.source === 'xgboost-v2-calibrated'
-                ? `XGBoost v${activeSector.modelVersion || '2'} calibrated`
-                : activeSector?.source || 'Telemetry ready'}
+                ? 'Calibrated model'
+                : 'Live telemetry'}
             </span>
           </div>
         </div>

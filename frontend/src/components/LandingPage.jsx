@@ -129,10 +129,7 @@ export default function LandingPage({
                   boxShadow: mlOnline ? '0 0 8px rgba(59,130,246,0.9)' : 'none',
                 }}
               />
-              {mlOnline ? 'Calibrated XGBoost v2 Online' : 'Physics Baseline Active'}
-            </span>
-            <span className="text-[11px] text-[#c2ceca]" style={{ textShadow: '0 1px 12px rgba(0,0,0,0.6)' }}>
-              Open-Meteo ERA5-Land · Copernicus DEM GLO-90 · HiAVALDB
+              {mlOnline ? 'Live Monitoring' : 'Offline Preview'}
             </span>
           </div>
 
