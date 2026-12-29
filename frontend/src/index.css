@@ -3,28 +3,115 @@
 @tailwind utilities;
 
 :root {
-  font-family: 'Roboto', sans-serif;
-  color: #26221c;
-  background-color: #f6f5f0;
+  --hv-bg: #f6f5f0;
+  --hv-surface: #faf8f5;
+  --hv-ink: #26221c;
+  --hv-ink-soft: #5f5042;
+  --hv-dark: #1d1914;
+  --hv-dark-elev: #2b251e;
+  --hv-border-dark: #3f362c;
+  --hv-terracotta: #c18c5d;
+  --hv-terracotta-dark: #9c673b;
+  --hv-clay: #a85448;
+  --hv-moss: #5d7052;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--hv-ink);
+  background-color: var(--hv-bg);
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: #f6f5f0;
-  color: #26221c;
-  font-family: 'Roboto', sans-serif;
+  background-color: var(--hv-bg);
+  color: var(--hv-ink);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, serif;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+/* Bulletproof explicit navbar styles (immune to Tailwind config caching) */
+.hv-navbar {
+  background-color: #1c1813 !important;
+  border-bottom: 2px solid #c18c5d !important;
+  color: #faf8f5 !important;
+  box-shadow: 0 8px 24px -8px rgba(20, 18, 15, 0.45);
+}
+
+.hv-nav-tray {
+  background-color: #120f0c !important;
+  border: 1px solid #3c3329 !important;
+}
+
+.hv-nav-btn {
+  color: #f3efe9 !important;
+  background-color: transparent;
+}
+
+.hv-nav-btn:hover {
+  background-color: #2f2820 !important;
+  color: #ffffff !important;
+}
+
+.hv-nav-btn-active {
+  background-color: #c18c5d !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 10px rgba(193, 140, 93, 0.4);
+}
+
+.hv-select {
+  background-color: #120f0c !important;
+  color: #faf8f5 !important;
+  border: 1px solid #4a3f34 !important;
+}
+
+.hv-sync-btn {
+  background-color: #2c251e !important;
+  color: #faf8f5 !important;
+  border: 1px solid #4a3f34 !important;
+}
+
+.hv-sync-btn:hover {
+  background-color: #3a3127 !important;
+}
+
+.hv-alert-btn {
+  background-color: #a85448 !important;
+  color: #ffffff !important;
+  border: 1px solid #d1867b !important;
+}
+
+.hv-badge-ml-on {
+  background-color: #273524 !important;
+  color: #cbe2c2 !important;
+  border: 1px solid #5d7052 !important;
+}
+
+.hv-badge-ml-off {
+  background-color: #3d2a1b !important;
+  color: #f2d5b8 !important;
+  border: 1px solid #c18c5d !important;
+}
+
+/* Custom Hero Gradient & Topographic Texture */
+.hv-hero {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(193, 140, 93, 0.28), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 88% 75%, rgba(93, 112, 82, 0.22), transparent 65%),
+    linear-gradient(180deg, #1b1712 0%, #241e18 55%, #17140f 100%);
 }
 
 /* Custom Leaflet Map Styling */
 .leaflet-container {
-  font-family: 'Roboto', sans-serif !important;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important;
   z-index: 10;
   width: 100%;
   height: 100%;

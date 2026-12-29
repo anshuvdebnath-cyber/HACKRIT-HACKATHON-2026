@@ -191,29 +191,36 @@ export default function VillageMap({
     <div className="relative isolate z-0 w-full h-[410px] sm:h-[430px] lg:h-[450px] rounded-2xl overflow-hidden border border-earth-300/80 shadow-lg bg-earth-200">
       {/* Top Toolbar */}
       <div className="absolute top-3 left-3 z-[400] flex flex-wrap items-center gap-2 pointer-events-auto">
-        <div className="bg-earth-900/92 backdrop-blur-sm text-earth-100 px-3 py-1.5 rounded-xl border border-earth-700/80 shadow-md flex items-center gap-2 text-xs">
+        <div
+          className="backdrop-blur-sm px-3 py-1.5 rounded-xl shadow-md flex items-center gap-2 text-xs"
+          style={{ backgroundColor: 'rgba(28, 24, 19, 0.92)', color: '#faf8f5', border: '1px solid #4a3f34' }}
+        >
           <span className="font-medium inline-flex items-center gap-1.5">
-            <Mountain className="w-3.5 h-3.5 text-terracotta-400" />
+            <Mountain className="w-3.5 h-3.5" style={{ color: '#deb898' }} />
             {villages.length} Sectors
           </span>
-          <span className="text-earth-600">|</span>
-          <span className="text-earth-300 inline-flex items-center gap-1.5">
-            <Crosshair className="w-3.5 h-3.5 text-terracotta-400" />
+          <span style={{ color: '#665546' }}>|</span>
+          <span className="inline-flex items-center gap-1.5" style={{ color: '#e7e0d3' }}>
+            <Crosshair className="w-3.5 h-3.5" style={{ color: '#deb898' }} />
             Click map to evaluate point
           </span>
         </div>
 
-        <div className="bg-earth-50/95 backdrop-blur-md border border-earth-300 rounded-xl p-0.5 shadow-md flex items-center">
-          <Layers className="w-3.5 h-3.5 text-earth-600 mx-1.5" />
+        <div
+          className="backdrop-blur-md rounded-xl p-0.5 shadow-md flex items-center"
+          style={{ backgroundColor: 'rgba(250, 248, 245, 0.96)', border: '1px solid #d6cbb8' }}
+        >
+          <Layers className="w-3.5 h-3.5 mx-1.5" style={{ color: '#665546' }} />
           {BASEMAPS.map((bm) => (
             <button
               key={bm.id}
               onClick={() => setBasemapId(bm.id)}
-              className={`px-2 py-1 text-[11px] font-semibold rounded-lg transition cursor-pointer ${
+              className="px-2.5 py-1 text-[11px] font-semibold rounded-lg transition cursor-pointer"
+              style={
                 basemapId === bm.id
-                  ? 'bg-terracotta-500 text-white'
-                  : 'text-earth-700 hover:bg-earth-200/70'
-              }`}
+                  ? { backgroundColor: '#c18c5d', color: '#ffffff' }
+                  : { color: '#5f5042' }
+              }
             >
               {bm.label}
             </button>
@@ -222,15 +229,21 @@ export default function VillageMap({
       </div>
 
       {pinError && (
-        <div className="absolute top-14 left-3 z-[400] bg-clay-900 text-clay-100 px-3 py-1.5 rounded-lg text-xs border border-clay-700 shadow-md flex items-center gap-2">
+        <div
+          className="absolute top-14 left-3 z-[400] px-3 py-1.5 rounded-lg text-xs shadow-md flex items-center gap-2"
+          style={{ backgroundColor: '#562a24', color: '#f7e6e4', border: '1px solid #944237' }}
+        >
           <span>{pinError}</span>
           <button onClick={() => setPinError(null)} className="font-bold cursor-pointer">×</button>
         </div>
       )}
 
       {/* Bottom Legend (Earth dark glass) */}
-      <div className="absolute bottom-3.5 left-3.5 z-[400] bg-earth-900/95 backdrop-blur-md text-earth-100 px-3.5 py-2.5 rounded-xl border border-earth-700/90 shadow-xl pointer-events-auto select-none">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-earth-400 mb-1.5 font-heading">
+      <div
+        className="absolute bottom-3.5 left-3.5 z-[400] backdrop-blur-md px-3.5 py-2.5 rounded-xl shadow-xl pointer-events-auto select-none"
+        style={{ backgroundColor: 'rgba(28, 24, 19, 0.94)', color: '#faf8f5', border: '1px solid #4a3f34' }}
+      >
+        <div className="text-[10px] font-bold uppercase tracking-wider mb-1.5 font-heading" style={{ color: '#c2b098' }}>
           EAWS Danger Scale
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -244,8 +257,8 @@ export default function VillageMap({
                 >
                   {t.level}
                 </span>
-                <span className="hidden sm:inline text-earth-100 font-medium">{t.label}</span>
-                {count > 0 && <span className="text-[10px] font-mono text-earth-400">({count})</span>}
+                <span className="hidden sm:inline font-medium" style={{ color: '#faf8f5' }}>{t.label}</span>
+                {count > 0 && <span className="text-[10px] font-mono" style={{ color: '#c2b098' }}>({count})</span>}
               </div>
             );
           })}
