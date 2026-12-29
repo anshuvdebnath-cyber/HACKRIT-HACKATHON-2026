@@ -75,7 +75,7 @@ def main() -> int:
 
     print("=== 1. Artifact Integrity ===")
     art = ROOT / "ml-service" / "artifacts"
-    for fname in ["model.json", "calibrator.json", "feature_schema.json", "model_card.json"]:
+    for fname in ["model.json", "feature_schema.json", "model_card.json"]:
         p = art / fname
         check(f"artifact {fname} exists", p.exists() and p.stat().st_size > 100, f"{p.stat().st_size if p.exists() else 0} bytes")
 
@@ -114,7 +114,10 @@ def main() -> int:
         check("ML /health model_loaded", st == 200 and health.get("model_loaded") is True, f"features={health.get('features_count')}")
 
         st, card = http_json(f"{ml_base}/model-card")
-        check("ML /model-card", st == 200 and "cv_benchmark_group_kfold" in card, f"rows={card.get('dataset_summary', {}).get('total_rows')}")
+        check("ML /model-card", st == 200 and "benchmark_comparison" in card, f"rows={card.get('dataset_summary', {}).get('total_rows')}")
+
+        st_rel, _ = http_json(f"{ml_base}/reload", "POST", {})
+        check("ML /reload disabled in production (403)", st_rel == 403, f"status={st_rel}")
 
         # Storm slab scenario
         st, storm = http_json(f"{ml_base}/predict", "POST", {
@@ -125,7 +128,7 @@ def main() -> int:
             "wind_mean_ms": 10, "wind_max_ms": 15, "wind_gust_ms": 22, "wind_72h_max_ms": 16,
             "wind_direction_deg": 225, "slope_angle": 39, "aspect_deg": 45, "month": 2,
         })
-        check("Storm slab -> XGBoost v2 calibrated", st == 200 and storm.get("source") == "xgboost-v2-calibrated", f"score={storm.get('score')}, L{storm.get('eawsLevel')}")
+        check("Storm slab -> XGBoost v3 EAWS", st == 200 and storm.get("source") == "xgboost-v3-eaws", f"score={storm.get('score')}, L{storm.get('eawsLevel')}")
         check("Storm slab returns real TreeSHAP drivers", len(storm.get("shapDrivers", [])) > 0 and all("shap" in d for d in storm["shapDrivers"]))
 
         # Bare ground dry summer
@@ -222,7 +225,7 @@ def main() -> int:
             "wind_max_ms": 14, "temp_mean_c": -6, "rain_24h_mm": 0,
             "slope_angle": 39, "aspect_deg": 45, "wind_direction_deg": 225, "month": 2,
         })
-        check("Backend /api/simulate reaches XGBoost v2", st == 200 and sim_storm.get("source") == "xgboost-v2-calibrated", f"score={sim_storm.get('avalancheRisk', {}).get('score')}")
+        check("Backend /api/simulate reaches XGBoost v3", st == 200 and sim_storm.get("source") == "xgboost-v3-eaws", f"score={sim_storm.get('avalancheRisk', {}).get('score')}")
 
     finally:
         for p in (be_proc, ml_proc):

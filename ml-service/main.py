@@ -379,8 +379,10 @@ def get_model_card() -> dict[str, Any]:
 
 @app.post("/reload")
 def reload_model() -> dict[str, Any]:
+    if os.getenv("ENABLE_RELOAD_ENDPOINT", "false").lower() != "true":
+        raise HTTPException(status_code=403, detail="Reload endpoint disabled in production.")
     ok = load_artifacts()
-    return {"reloaded": ok, "model_loaded": booster is not None, "version": schema.get("version")}
+    return {"reloaded": ok, "model_loaded": booster is not None, "version": schema.get("model_version", schema.get("version"))}
 
 
 @app.post("/predict")
