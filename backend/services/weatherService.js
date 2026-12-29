@@ -18,6 +18,7 @@
 
 const https = require('https');
 const axios = require('axios');
+const { addLog } = require('./logService');
 
 const weatherCache = new Map();
 // Freshness window: 60s keeps live 10s polling responsive without hitting Open-Meteo 429 limits.
@@ -347,17 +348,23 @@ async function getLiveWeather(lat, lng, forceRefresh = false, targetElevation = 
   const now = Date.now();
   const cached = weatherCache.get(cacheKey);
   if (!forceRefresh && cached && (now - cached.timestamp < WEATHER_CACHE_TTL)) {
-    return cached.data;
+    const ageSec = Math.round((now - cached.timestamp) / 1000);
+    return { ...cached.data, cacheAgeSec: ageSec };
   }
 
+  const t0 = Date.now();
   try {
     const url = buildForecastUrl(lat, lng);
     const response = await fetchWithRetry(url, 12000, 1);
     const weather = normalizeWeatherData(response.data || {}, targetElevation);
     weatherCache.set(cacheKey, { timestamp: now, data: weather });
+    addLog(
+      'OPEN-METEO',
+      `Single fetch OK (${lat}, ${lng}) · obs=${weather.observationTime || 'n/a'} · ${Date.now() - t0}ms`
+    );
     return { ...weather, cacheAgeSec: 0 };
   } catch (err) {
-    console.warn(`[Weather] Open-Meteo fetch failed (${lat}, ${lng}):`, err.message);
+    addLog('OPEN-METEO', `Fetch failed (${lat}, ${lng}): ${err.message}`, 'warn');
     if (cached) {
       const ageSec = Math.round((now - cached.timestamp) / 1000);
       return { ...cached.data, source: 'open-meteo-stale-cache', cacheAgeSec: ageSec };
@@ -376,13 +383,15 @@ async function fetchBatchWeather(villages, forceRefresh = false) {
     const key = makeCacheKey(v.lat, v.lng, v.elevation ?? null);
     const cached = weatherCache.get(key);
     if (!forceRefresh && cached && (now - cached.timestamp < WEATHER_CACHE_TTL)) {
-      map.set(v.id, cached.data);
+      const ageSec = Math.round((now - cached.timestamp) / 1000);
+      map.set(v.id, { ...cached.data, cacheAgeSec: ageSec });
     } else {
       missing.push(v);
     }
   }
   if (missing.length === 0) return map;
 
+  const t0 = Date.now();
   try {
     const lats = missing.map(v => v.lat).join(',');
     const lngs = missing.map(v => v.lng).join(',');
@@ -390,14 +399,20 @@ async function fetchBatchWeather(villages, forceRefresh = false) {
     const response = await fetchWithRetry(url, 14000, 1);
     const items = Array.isArray(response.data) ? response.data : [response.data];
 
+    let sampleObs = 'n/a';
     for (let i = 0; i < missing.length; i++) {
       const v = missing[i];
       const w = normalizeWeatherData(items[i] || {}, v.elevation ?? null);
+      if (i === 0 && w.observationTime) sampleObs = w.observationTime;
       weatherCache.set(makeCacheKey(v.lat, v.lng, v.elevation ?? null), { timestamp: now, data: w });
       map.set(v.id, { ...w, cacheAgeSec: 0 });
     }
+    addLog(
+      'OPEN-METEO',
+      `Batch fetch OK (${missing.length} sectors) · HTTP ${response.status} · obs=${sampleObs} · ${Date.now() - t0}ms`
+    );
   } catch (err) {
-    console.warn('[Weather] Batch fetch failed:', err.message);
+    addLog('OPEN-METEO', `Batch fetch failed (${missing.length} sectors): ${err.message}`, 'warn');
     for (const v of missing) {
       const cached = weatherCache.get(makeCacheKey(v.lat, v.lng, v.elevation ?? null));
       if (cached) {
