@@ -48,7 +48,7 @@ export default function SafetyAndHistoryPanel() {
         <div className="lg:col-span-7 hv-panel p-6 space-y-4">
           <div className="pb-3 border-b border-white/[0.08]">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-              <CheckSquare className="w-3.5 h-3.5 text-[#2dd4bf]" /> Field Preparedness
+              <CheckSquare className="w-3.5 h-3.5 text-[#3B82F6]" /> Field Preparedness
             </span>
             <h2 className="font-display text-2xl font-semibold hv-ink mt-0.5">
               Safety Checklist &amp; Decision Guide
@@ -73,7 +73,7 @@ export default function SafetyAndHistoryPanel() {
 
           <div className="hv-card rounded-2xl p-4 space-y-2.5">
             <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
-              <Compass className="w-3.5 h-3.5 text-[#2dd4bf]" /> EAWS Travel Decision Matrix
+              <Compass className="w-3.5 h-3.5 text-[#3B82F6]" /> EAWS Travel Decision Matrix
             </div>
             <div className="space-y-2">
               {EAWS_SCALE.map((t) => (
@@ -94,10 +94,10 @@ export default function SafetyAndHistoryPanel() {
         </div>
 
         <div className="lg:col-span-5 space-y-5">
-          <div className="hv-panel hv-glow-red p-6 space-y-3">
+          <div className="hv-panel hv-glow-high p-6 space-y-3">
             <div className="pb-3 border-b border-white/[0.08]">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-                <PhoneCall className="w-3.5 h-3.5 text-[#ef4444]" /> Emergency Response
+                <PhoneCall className="w-3.5 h-3.5 text-[#3B82F6]" /> Emergency Response
               </span>
               <h3 className="font-display text-xl font-semibold hv-ink mt-0.5">
                 Indian Himalayan Helplines
@@ -110,7 +110,7 @@ export default function SafetyAndHistoryPanel() {
                     <div className="text-xs font-semibold hv-ink">{h.org}</div>
                     <div className="text-[11px] hv-dim">{h.note}</div>
                   </div>
-                  <span className="font-mono font-bold text-[11px] px-2.5 py-1 rounded-full flex-shrink-0 border border-red-500/40 bg-red-500/15 text-red-300">
+                  <span className="font-mono font-bold text-[11px] px-2.5 py-1 rounded-full flex-shrink-0 border border-[#3B82F6]/45 bg-[#3B82F6]/20 text-[#F4F7FB]">
                     {h.num}
                   </span>
                 </div>
@@ -120,7 +120,7 @@ export default function SafetyAndHistoryPanel() {
 
           <div className="hv-panel p-6 space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
-              <ShieldAlert className="w-4 h-4 text-[#ef4444]" /> If Caught in a Slide
+              <ShieldAlert className="w-4 h-4 text-[#3B82F6]" /> If Caught in a Slide
             </div>
             <ul className="list-disc list-inside text-xs hv-muted space-y-1.5 leading-relaxed">
               <li>Escape diagonally off the slab path toward ridges or sturdy trees if possible.</li>
@@ -136,7 +136,7 @@ export default function SafetyAndHistoryPanel() {
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
           <div>
             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-              <History className="w-3.5 h-3.5 text-[#2dd4bf]" /> Audit Trail
+              <History className="w-3.5 h-3.5 text-[#3B82F6]" /> Audit Trail
             </span>
             <h3 className="font-display text-xl font-semibold hv-ink mt-0.5">
               Recent Risk Evaluations Log
@@ -158,7 +158,7 @@ export default function SafetyAndHistoryPanel() {
             No logged evaluations yet. Visit the Risk Map to record live evaluations.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#080c0b]/75">
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.10] bg-[#05070B]/55">
             <table className="w-full text-left text-xs">
               <thead className="text-[10px] font-mono uppercase font-semibold tracking-wider hv-dim border-b border-white/[0.08]">
                 <tr>

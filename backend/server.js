@@ -13,7 +13,6 @@ const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173,http
 
 app.use(cors({
   origin: (origin, cb) => {
-    // Allow same-origin / CLI curl (no Origin header) and explicitly listed dev hosts
     if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
     return cb(new Error(`Origin ${origin} not allowed by CORS`));
   },
@@ -23,12 +22,34 @@ app.use(cors({
 
 app.use(express.json({ limit: '100kb' }));
 
+// Friendly root response so visiting http://127.0.0.1:5000 directly never shows 404
+app.get('/', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'HimVigil Express API',
+    version: '2.0.0',
+    message: 'Backend is running. Open the frontend at http://localhost:5173 or query an API endpoint below.',
+    endpoints: [
+      '/health',
+      '/api/villages',
+      '/api/live-feed',
+      '/api/risk/:villageId',
+      '/api/alerts',
+      '/api/history',
+      '/api/model-status',
+      '/api/model-card'
+    ],
+    timestamp: new Date().toISOString()
+  });
+});
+
 app.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'HimVigil Express API',
     version: '2.0.0',
     port: PORT,
+    uptimeSec: Math.round(process.uptime()),
     timestamp: new Date().toISOString()
   });
 });

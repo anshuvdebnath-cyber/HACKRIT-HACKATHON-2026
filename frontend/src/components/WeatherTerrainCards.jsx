@@ -16,7 +16,7 @@ function TelemetryCard({ icon: Icon, label, value, unit, sub }) {
     <div className="hv-card rounded-2xl p-3.5 flex flex-col justify-between gap-1.5">
       <div className="flex items-center justify-between gap-1 hv-dim">
         <span className="text-[11px] font-medium truncate">{label}</span>
-        <Icon className="w-3.5 h-3.5 flex-shrink-0 text-[#2dd4bf]" />
+        <Icon className="w-3.5 h-3.5 flex-shrink-0 text-[#3B82F6]" />
       </div>
       <div className="text-lg font-mono font-semibold tabular-nums hv-ink leading-tight">
         {value}
@@ -58,7 +58,7 @@ export default function WeatherTerrainCards({ village }) {
         <span className="hv-subtle rounded-full px-3 py-1 text-[10px] font-mono inline-flex items-center gap-1.5 hv-muted">
           <span
             className="w-1.5 h-1.5 rounded-full"
-            style={{ backgroundColor: isLive ? '#22c55e' : '#f59e0b' }}
+            style={{ backgroundColor: isLive ? '#3B82F6' : 'rgba(244,247,251,0.45)' }}
           />
           {w.source || 'unavailable'}
           {w.temperature_corrected ? ' · lapse-adj' : ''}
@@ -112,7 +112,7 @@ export default function WeatherTerrainCards({ village }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <div className="hv-card rounded-2xl p-3 flex items-start gap-2.5">
-          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#2dd4bf]">
+          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#3B82F6]">
             <Mountain className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -133,7 +133,7 @@ export default function WeatherTerrainCards({ village }) {
         </div>
 
         <div className="hv-card rounded-2xl p-3 flex items-start gap-2.5">
-          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#2dd4bf]">
+          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#3B82F6]">
             <Compass className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -148,7 +148,7 @@ export default function WeatherTerrainCards({ village }) {
         </div>
 
         <div className="hv-card rounded-2xl p-3 flex items-start gap-2.5">
-          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#2dd4bf]">
+          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#3B82F6]">
             <ShieldAlert className="w-4 h-4" />
           </div>
           <div className="min-w-0">

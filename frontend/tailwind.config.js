@@ -5,16 +5,9 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: '#050608',
-        panel: '#0c100f',
-        card: '#111615',
-        line: 'rgba(255, 255, 255, 0.09)',
-        ink: '#f4f7f6',
-        'ink-muted': '#93a09c',
-        emeraldGlow: '#22c55e',
-        tealGlow: '#2dd4bf',
-        amberGlow: '#f59e0b',
-        redGlow: '#ef4444',
+        obsidian: '#05070B',
+        glacier: '#3B82F6',
+        snow: '#F4F7FB',
       },
       fontFamily: {
         sans: ['Inter', '"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],

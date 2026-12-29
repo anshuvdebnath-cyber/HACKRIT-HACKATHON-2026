@@ -41,7 +41,13 @@ export default function Header({
 
           <div className="hidden md:flex items-center gap-4 text-[11px] font-medium tracking-wide hv-muted">
             <span>Himalayan Avalanche &amp; Snowmelt Intelligence</span>
-            <span className="h-1 w-1 rounded-full" style={{ backgroundColor: mlOnline ? '#22c55e' : '#f59e0b' }} />
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{
+                backgroundColor: mlOnline ? '#3B82F6' : 'rgba(244,247,251,0.45)',
+                boxShadow: mlOnline ? '0 0 8px rgba(59,130,246,0.9)' : 'none',
+              }}
+            />
             <span className="font-mono text-[10px]">
               {mlOnline ? `XGB v${modelStatus.version || '2'} LIVE` : 'PHYSICS ENGINE'}
             </span>
@@ -68,7 +74,7 @@ export default function Header({
   // Image 2 matte obsidian Splunk-style single-row command bar
   return (
     <>
-      <header className="sticky top-0 z-[100] w-full border-b border-white/[0.08] bg-[#070a09]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-[100] w-full border-b border-white/[0.10] bg-[#05070B]/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
           {/* Left: Clean text-only brand wordmark */}
           <button
@@ -117,8 +123,8 @@ export default function Header({
               <span
                 className="w-1.5 h-1.5 rounded-full"
                 style={{
-                  backgroundColor: mlOnline ? '#22c55e' : '#f59e0b',
-                  boxShadow: mlOnline ? '0 0 8px rgba(34,197,94,0.85)' : '0 0 8px rgba(245,158,11,0.75)',
+                  backgroundColor: mlOnline ? '#3B82F6' : 'rgba(244,247,251,0.45)',
+                  boxShadow: mlOnline ? '0 0 8px rgba(59,130,246,0.9)' : 'none',
                 }}
               />
               {mlOnline ? `XGB v${modelStatus.version || '2'}` : 'PHYSICS'}
@@ -165,7 +171,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={() => setActiveTab('matrix')}
-                className="hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold cursor-pointer border border-red-500/35 bg-red-500/15 text-red-300 hover:bg-red-500/25 transition"
+                className="hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold cursor-pointer border border-[#3B82F6]/45 bg-[#3B82F6]/20 text-[#F4F7FB] hover:bg-[#3B82F6]/30 transition"
                 title={`${alertCount} sectors at EAWS 3+ or High Flood`}
               >
                 <ShieldAlert className="w-3.5 h-3.5" />

@@ -14,6 +14,7 @@ import {
   Activity,
 } from 'lucide-react';
 import { EAWS_SCALE, getEawsMeta } from '../services/riskService';
+import LiveFeedGraph from './LiveFeedGraph';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -40,7 +41,7 @@ const CAPABILITIES = [
   },
 ];
 
-function MiniRing({ value = 0, color = '#22c55e', size = 40 }) {
+function MiniRing({ value = 0, color = '#3B82F6', size = 40 }) {
   const r = 16;
   const c = 2 * Math.PI * r;
   const pct = Math.min(100, Math.max(0, Number(value) || 0));
@@ -124,8 +125,8 @@ export default function LandingPage({
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{
-                  backgroundColor: mlOnline ? '#22c55e' : '#f59e0b',
-                  boxShadow: mlOnline ? '0 0 8px rgba(34,197,94,0.9)' : '0 0 8px rgba(245,158,11,0.8)',
+                  backgroundColor: mlOnline ? '#3B82F6' : 'rgba(244,247,251,0.5)',
+                  boxShadow: mlOnline ? '0 0 8px rgba(59,130,246,0.9)' : 'none',
                 }}
               />
               {mlOnline ? 'Calibrated XGBoost v2 Online' : 'Physics Baseline Active'}
@@ -212,7 +213,7 @@ export default function LandingPage({
               </div>
               <div
                 className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums"
-                style={{ color: alertCount > 0 ? '#fbbf24' : '#4ade80' }}
+                style={{ color: alertCount > 0 ? '#3B82F6' : '#F4F7FB' }}
               >
                 {villages.length ? alertCount : '—'}
               </div>
@@ -263,7 +264,7 @@ export default function LandingPage({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {CAPABILITIES.map(({ icon: Icon, title, desc }) => (
             <div key={title} className="hv-reveal hv-card hv-card-hover p-5 space-y-3">
-              <div className="hv-subtle inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#2dd4bf]">
+              <div className="hv-subtle inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#3B82F6]">
                 <Icon className="w-5 h-5" />
               </div>
               <h3 className="font-display text-lg font-semibold hv-ink">{title}</h3>
@@ -273,13 +274,18 @@ export default function LandingPage({
         </div>
       </section>
 
+      {/* LIVE 10-SECOND TELEMETRY STREAM */}
+      <section className="hv-reveal">
+        <LiveFeedGraph sectorId={villages[0]?.id || null} compact />
+      </section>
+
       {/* LIVE CORRIDOR SNAPSHOT with Image 2 thin ring gauges */}
       {villages.length > 0 && (
         <section className="space-y-5">
           <div className="flex items-end justify-between border-b border-white/[0.08] pb-4">
             <div>
               <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] hv-dim">
-                <Activity className="w-3 h-3 text-[#22c55e]" /> Live Telemetry
+                <Activity className="w-3 h-3 text-[#3B82F6]" /> Live Telemetry
               </p>
               <h2 className="mt-1 font-display text-2xl sm:text-3xl font-semibold tracking-tight hv-ink">
                 Current corridor conditions
@@ -369,8 +375,12 @@ export default function LandingPage({
             <div key={t.level} className="hv-card p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <span
-                  className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold text-white"
-                  style={{ backgroundColor: t.color, boxShadow: `0 0 12px ${t.color}66` }}
+                  className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold"
+                  style={{
+                    backgroundColor: t.color,
+                    color: t.level === 5 ? '#05070B' : '#F4F7FB',
+                    boxShadow: t.level >= 3 ? `0 0 12px ${t.color}` : 'none',
+                  }}
                 >
                   {t.level}
                 </span>

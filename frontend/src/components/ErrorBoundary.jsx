@@ -18,9 +18,9 @@ export default class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="hv-shader-fallback-dash min-h-dvh flex items-center justify-center p-6">
+        <div className="hv-shader-fallback-hero min-h-dvh flex items-center justify-center p-6">
           <div className="hv-panel max-w-md w-full p-8 text-center space-y-4">
-            <AlertTriangle className="w-10 h-10 mx-auto text-[#f59e0b]" />
+            <AlertTriangle className="w-10 h-10 mx-auto text-[#3B82F6]" />
             <h2 className="font-display text-2xl font-semibold hv-ink">Dashboard Error</h2>
             <p className="text-xs hv-muted font-mono">
               {this.state.error?.message || 'Unexpected error.'}

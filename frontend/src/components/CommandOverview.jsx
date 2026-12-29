@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { getEawsMeta } from '../services/riskService';
 
-function ThinRingGauge({ value = 0, max = 100, color = '#22c55e', label, sublabel, unit = '/100' }) {
+function ThinRingGauge({ value = 0, max = 100, color = '#3B82F6', label, sublabel, unit = '/100' }) {
   const radius = 38;
   const circ = 2 * Math.PI * radius;
   const clamped = Math.min(max, Math.max(0, Number(value) || 0));
@@ -72,7 +72,7 @@ function ThinRingGauge({ value = 0, max = 100, color = '#22c55e', label, sublabe
   );
 }
 
-function SpikeHistogram({ values = [], label, unit, accent = '#2dd4bf' }) {
+function SpikeHistogram({ values = [], label, unit, accent = '#3B82F6' }) {
   const clean = values.map((v) => Number(v) || 0);
   const maxVal = Math.max(0.1, ...clean);
   const minVal = clean.length ? Math.min(...clean) : 0;
@@ -152,32 +152,32 @@ export default function CommandOverview({
       label: 'Low Danger',
       sub: 'EAWS Level 1',
       count: lowCount,
-      color: '#22c55e',
-      glowClass: 'hv-glow-green',
+      color: 'rgba(244,247,251,0.55)',
+      glowClass: 'hv-glow-low',
       icon: ShieldCheck,
     },
     {
       label: 'Moderate',
       sub: 'EAWS Level 2',
       count: modCount,
-      color: '#38bdf8',
-      glowClass: 'hv-glow-sky',
+      color: 'rgba(59,130,246,0.72)',
+      glowClass: 'hv-glow-mid',
       icon: Activity,
     },
     {
       label: 'Considerable',
       sub: 'EAWS Level 3',
       count: consCount,
-      color: '#f59e0b',
-      glowClass: 'hv-glow-amber',
+      color: '#3B82F6',
+      glowClass: 'hv-glow-high',
       icon: AlertTriangle,
     },
     {
       label: 'High / Very High',
       sub: 'EAWS Level 4–5',
       count: highCount,
-      color: '#ef4444',
-      glowClass: 'hv-glow-red',
+      color: '#F4F7FB',
+      glowClass: 'hv-glow-peak',
       icon: ShieldAlert,
     },
   ];
@@ -234,13 +234,13 @@ export default function CommandOverview({
               values={series.map((p) => p.snowfallCm ?? 0)}
               label="Snowfall Intensity (72h)"
               unit="cm"
-              accent="#2dd4bf"
+              accent="#3B82F6"
             />
             <SpikeHistogram
               values={series.map((p) => p.windMs ?? 0)}
               label="Wind Speed Profile (72h)"
               unit="m/s"
-              accent="#f59e0b"
+              accent="#F4F7FB"
             />
           </div>
 
@@ -303,7 +303,7 @@ export default function CommandOverview({
             <div className="hidden lg:block h-px bg-white/[0.06] mx-6" />
             <ThinRingGauge
               value={flood.score ?? 0}
-              color={flood.color || '#22c55e'}
+              color="#3B82F6"
               label="Snowmelt / GLOF"
               sublabel={`${flood.level || 'Low'} · ${Number(flood.effectiveWaterMm ?? 0).toFixed(1)} mm eff.`}
             />
@@ -320,7 +320,7 @@ export default function CommandOverview({
       </div>
 
       {/* BOTTOM SPLIT STRIP (exact Image 2 bottom row: 360 Dot-Grid + 4 Top-Glow Status Cards) */}
-      <div className="grid grid-cols-1 gap-4 border-t border-white/[0.08] bg-[#090c0b]/70 p-5 lg:grid-cols-12 lg:p-6">
+      <div className="grid grid-cols-1 gap-4 border-t border-white/[0.10] bg-[#05070B]/40 p-5 lg:grid-cols-12 lg:p-6">
         {/* Left: 360° View by Sectors (Dot Grid) */}
         <div className="lg:col-span-5 flex flex-col gap-3">
           <div className="flex items-center justify-between">
@@ -335,7 +335,7 @@ export default function CommandOverview({
             </button>
           </div>
 
-          <div className="hv-dot-grid relative min-h-[168px] flex-1 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070a09]/90 p-3">
+          <div className="hv-dot-grid relative min-h-[168px] flex-1 overflow-hidden rounded-2xl border border-white/[0.10] bg-[#05070B]/60 p-3">
             {villages.slice(0, 10).map((v, i) => {
               const pos = GRID_SLOTS[i] || { x: 15 + ((i * 17) % 70), y: 20 + ((i * 23) % 60) };
               const meta = getEawsMeta(v.avalancheRisk?.eawsLevel ?? 1);
@@ -395,7 +395,7 @@ export default function CommandOverview({
                 <div className="flex items-center gap-2">
                   <span
                     className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: `${color}22`, color }}
+                    style={{ backgroundColor: 'rgba(59,130,246,0.16)', color }}
                   >
                     <Icon className="w-3.5 h-3.5" />
                   </span>

@@ -7,7 +7,7 @@ const { calculateHydrologicalFloodRisk } = require('../services/floodService');
 const { recordEvaluation, getHistory } = require('../services/historyService');
 
 const predictionCache = new Map();
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_TTL_MS = 30 * 1000;
 
 const COMPASS_TO_DEG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
 
@@ -145,6 +145,65 @@ router.get('/villages', async (req, res) => {
   } catch (err) {
     console.error('[API] /villages error:', err);
     res.status(500).json({ error: 'Failed to retrieve sector telemetry' });
+  }
+});
+
+// 1.5 GET /api/live-feed — lightweight real-time polling endpoint for 10s live dashboard stream
+router.get('/live-feed', async (req, res) => {
+  const startedAt = Date.now();
+  try {
+    const requestedId = String(req.query.sector || '');
+    const force = req.query.refresh === 'true';
+    const weatherMap = await fetchBatchWeather(VILLAGES, force);
+    const all = await Promise.all(
+      VILLAGES.map(v => computeVillageTelemetry(v, weatherMap.get(v.id), false))
+    );
+    const target = all.find(v => v.id === requestedId) || all[0] || null;
+    const peak = [...all].sort((a, b) => (b.avalancheRisk?.score ?? 0) - (a.avalancheRisk?.score ?? 0))[0] || null;
+    const avgScore = all.length
+      ? Math.round((all.reduce((acc, v) => acc + (Number(v.avalancheRisk?.score) || 0), 0) / all.length) * 10) / 10
+      : 0;
+    const alertsCount = all.filter(
+      v => (v.avalancheRisk?.eawsLevel ?? 1) >= 3 || v.floodRisk?.level === 'High'
+    ).length;
+
+    const mlStatus = await getModelStatus().catch(() => ({ connected: false, modelLoaded: false }));
+    res.json({
+      timestamp: new Date().toISOString(),
+      latencyMs: Date.now() - startedAt,
+      serverUptimeSec: Math.round(process.uptime()),
+      sector: target
+        ? {
+            id: target.id,
+            name: target.name,
+            score: Number(target.avalancheRisk?.score ?? 0),
+            eawsLevel: target.avalancheRisk?.eawsLevel ?? 1,
+            level: target.avalancheRisk?.level || 'Low',
+            calibratedProbability: target.avalancheRisk?.calibratedProbability ?? null,
+            floodScore: Number(target.floodRisk?.score ?? 0),
+            tempC: target.weather?.temperature ?? null,
+            windMs: target.weather?.wind_speed_ms ?? 0,
+            snowDepthCm: target.weather?.snow_depth_cm ?? 0,
+            snowfall24hCm: target.weather?.snowfall_24h_cm ?? 0,
+            observationTime: target.weather?.observationTime || null,
+            weatherSource: target.weather?.source || 'unavailable',
+            cacheAgeSec: target.weather?.cacheAgeSec ?? null,
+            modelSource: target.source
+          }
+        : null,
+      network: {
+        totalSectors: all.length,
+        alertsCount,
+        avgScore,
+        peakScore: peak ? Number(peak.avalancheRisk?.score ?? 0) : 0,
+        peakSector: peak ? peak.name : null,
+        mlOnline: Boolean(mlStatus?.connected && mlStatus?.modelLoaded),
+        weatherLive: all.some(v => v.weather?.source === 'open-meteo-live')
+      }
+    });
+  } catch (err) {
+    console.error('[API] /live-feed error:', err);
+    res.status(500).json({ error: 'Live feed snapshot unavailable' });
   }
 });
 

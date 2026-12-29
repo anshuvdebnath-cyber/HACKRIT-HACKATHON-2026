@@ -16,10 +16,39 @@
  *    Flat terrain honestly reports 0.0°–1.5°.
  */
 
+const https = require('https');
 const axios = require('axios');
 
 const weatherCache = new Map();
-const WEATHER_CACHE_TTL = 5 * 60 * 1000;
+// Freshness window: 60s keeps live 10s polling responsive without hitting Open-Meteo 429 limits.
+const WEATHER_CACHE_TTL = 60 * 1000;
+
+// Prefer IPv4 keep-alive sockets to avoid transient Windows IPv6 DNS ENOTFOUND hiccups.
+const openMeteoClient = axios.create({
+  timeout: 12000,
+  httpsAgent: new https.Agent({ keepAlive: true, family: 4 }),
+});
+
+async function fetchWithRetry(url, timeoutMs = 12000, retries = 1) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await openMeteoClient.get(url, { timeout: timeoutMs });
+    } catch (err) {
+      lastErr = err;
+      const code = err?.code || '';
+      const transient =
+        code === 'ENOTFOUND' ||
+        code === 'EAI_AGAIN' ||
+        code === 'ETIMEDOUT' ||
+        code === 'ECONNRESET' ||
+        err?.message?.includes('timeout');
+      if (!transient || attempt >= retries) throw err;
+      await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
 
 const HOURLY_VARS = [
   'temperature_2m',
@@ -323,14 +352,17 @@ async function getLiveWeather(lat, lng, forceRefresh = false, targetElevation = 
 
   try {
     const url = buildForecastUrl(lat, lng);
-    const response = await axios.get(url, { timeout: 10000 });
+    const response = await fetchWithRetry(url, 12000, 1);
     const weather = normalizeWeatherData(response.data || {}, targetElevation);
     weatherCache.set(cacheKey, { timestamp: now, data: weather });
-    return weather;
+    return { ...weather, cacheAgeSec: 0 };
   } catch (err) {
     console.warn(`[Weather] Open-Meteo fetch failed (${lat}, ${lng}):`, err.message);
-    if (cached) return { ...cached.data, source: 'open-meteo-stale-cache' };
-    return getOfflineWeatherFallback(lat);
+    if (cached) {
+      const ageSec = Math.round((now - cached.timestamp) / 1000);
+      return { ...cached.data, source: 'open-meteo-stale-cache', cacheAgeSec: ageSec };
+    }
+    return { ...getOfflineWeatherFallback(lat), cacheAgeSec: null };
   }
 }
 
@@ -355,20 +387,25 @@ async function fetchBatchWeather(villages, forceRefresh = false) {
     const lats = missing.map(v => v.lat).join(',');
     const lngs = missing.map(v => v.lng).join(',');
     const url = buildForecastUrl(lats, lngs);
-    const response = await axios.get(url, { timeout: 12000 });
+    const response = await fetchWithRetry(url, 14000, 1);
     const items = Array.isArray(response.data) ? response.data : [response.data];
 
     for (let i = 0; i < missing.length; i++) {
       const v = missing[i];
       const w = normalizeWeatherData(items[i] || {}, v.elevation ?? null);
       weatherCache.set(makeCacheKey(v.lat, v.lng, v.elevation ?? null), { timestamp: now, data: w });
-      map.set(v.id, w);
+      map.set(v.id, { ...w, cacheAgeSec: 0 });
     }
   } catch (err) {
     console.warn('[Weather] Batch fetch failed:', err.message);
     for (const v of missing) {
       const cached = weatherCache.get(makeCacheKey(v.lat, v.lng, v.elevation ?? null));
-      map.set(v.id, cached ? { ...cached.data, source: 'open-meteo-stale-cache' } : getOfflineWeatherFallback(v.lat));
+      if (cached) {
+        const ageSec = Math.round((now - cached.timestamp) / 1000);
+        map.set(v.id, { ...cached.data, source: 'open-meteo-stale-cache', cacheAgeSec: ageSec });
+      } else {
+        map.set(v.id, { ...getOfflineWeatherFallback(v.lat), cacheAgeSec: null });
+      }
     }
   }
 
@@ -405,7 +442,7 @@ async function getTerrainMetrics(lat, lng) {
 
   try {
     const url = `https://api.open-meteo.com/v1/elevation?latitude=${lats.map(x => x.toFixed(5)).join(',')}&longitude=${lngs.map(x => x.toFixed(5)).join(',')}`;
-    const res = await axios.get(url, { timeout: 6000 });
+    const res = await fetchWithRetry(url, 8000, 1);
     const elev = res.data?.elevation;
     if (!Array.isArray(elev) || elev.length !== 9 || elev.some(e => e == null || !Number.isFinite(e))) {
       throw new Error('Incomplete 3x3 DEM grid returned');

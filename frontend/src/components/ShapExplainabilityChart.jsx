@@ -30,7 +30,7 @@ export default function ShapExplainabilityChart({
         label: isRealShap ? 'SHAP Log-Odds Impact' : 'Physics Contribution',
         data: topDrivers.map((d) => Number(d.shap ?? d.importance ?? 0)),
         backgroundColor: topDrivers.map((d) =>
-          Number(d.shap ?? 0) >= 0 ? 'rgba(239, 68, 68, 0.85)' : 'rgba(45, 212, 191, 0.82)'
+          Number(d.shap ?? 0) >= 0 ? 'rgba(59, 130, 246, 0.90)' : 'rgba(244, 247, 251, 0.42)'
         ),
         borderRadius: 5,
         barThickness: 13,
@@ -96,7 +96,7 @@ export default function ShapExplainabilityChart({
       <div className="pb-3 border-b border-white/[0.08] flex items-start justify-between gap-2">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-            <Brain className="w-3.5 h-3.5 text-[#2dd4bf]" />
+            <Brain className="w-3.5 h-3.5 text-[#3B82F6]" />
             {isRealShap ? 'Signed TreeSHAP' : 'Physics Attribution'}
           </span>
           <h3 className="font-display text-lg sm:text-xl font-semibold hv-ink mt-0.5">
@@ -121,7 +121,7 @@ export default function ShapExplainabilityChart({
         </div>
       ) : (
         <>
-          <div className="rounded-2xl border border-white/[0.07] bg-[#070a09]/80 p-3.5 h-[270px]">
+          <div className="rounded-2xl border border-white/[0.10] bg-[#05070B]/65 p-3.5 h-[270px]">
             <Bar data={data} options={options} />
           </div>
 
@@ -135,9 +135,9 @@ export default function ShapExplainabilityChart({
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     {inc ? (
-                      <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0 text-[#ef4444]" />
+                      <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0 text-[#3B82F6]" />
                     ) : (
-                      <ArrowDownRight className="w-3.5 h-3.5 flex-shrink-0 text-[#2dd4bf]" />
+                      <ArrowDownRight className="w-3.5 h-3.5 flex-shrink-0 text-[#F4F7FB]/65" />
                     )}
                     <span className="font-medium hv-ink truncate">{d.name}</span>
                     {d.value != null && (
@@ -148,7 +148,7 @@ export default function ShapExplainabilityChart({
                   </div>
                   <span
                     className="font-mono font-semibold tabular-nums flex-shrink-0"
-                    style={{ color: inc ? '#f87171' : '#2dd4bf' }}
+                    style={{ color: inc ? '#3B82F6' : 'rgba(244,247,251,0.75)' }}
                   >
                     {inc ? '+' : ''}
                     {Number(d.shap ?? 0).toFixed(3)}
@@ -162,7 +162,7 @@ export default function ShapExplainabilityChart({
 
       <p className="text-[11px] hv-dim mt-auto leading-relaxed">
         {isRealShap
-          ? 'Unmodified XGBoost v2 TreeSHAP log-odds. Red raises release probability; teal stabilizes.'
+          ? 'Unmodified XGBoost v2 TreeSHAP log-odds. Glacier Blue raises release probability; Snow White stabilizes.'
           : 'Physics fallback breakdown shown when the Python ML service is disconnected.'}
       </p>
     </div>

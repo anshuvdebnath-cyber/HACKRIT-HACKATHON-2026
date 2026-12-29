@@ -36,8 +36,8 @@ export default function MeteorogramChart({ series = [], obsTime = null }) {
         type: 'bar',
         label: 'Snowfall (cm/h)',
         data: series.map((p) => p.snowfallCm ?? 0),
-        backgroundColor: 'rgba(45, 212, 191, 0.38)',
-        borderColor: '#2dd4bf',
+        backgroundColor: 'rgba(59, 130, 246, 0.42)',
+        borderColor: '#3B82F6',
         borderWidth: 1,
         borderRadius: 2,
         yAxisID: 'ySnow',
@@ -47,8 +47,8 @@ export default function MeteorogramChart({ series = [], obsTime = null }) {
         type: 'line',
         label: 'Temp (°C)',
         data: series.map((p) => p.tempC),
-        borderColor: '#ef4444',
-        backgroundColor: '#ef4444',
+        borderColor: '#F4F7FB',
+        backgroundColor: '#F4F7FB',
         borderWidth: 1.8,
         pointRadius: 1.2,
         tension: 0.32,
@@ -59,9 +59,9 @@ export default function MeteorogramChart({ series = [], obsTime = null }) {
         type: 'line',
         label: 'Wind (m/s)',
         data: series.map((p) => p.windMs ?? 0),
-        borderColor: '#f59e0b',
+        borderColor: 'rgba(244, 247, 251, 0.55)',
         borderDash: [4, 3],
-        borderWidth: 1.6,
+        borderWidth: 1.5,
         pointRadius: 0,
         tension: 0.32,
         yAxisID: 'ySnow',
@@ -107,16 +107,16 @@ export default function MeteorogramChart({ series = [], obsTime = null }) {
         type: 'linear',
         position: 'left',
         grid: { color: 'rgba(255,255,255,0.06)' },
-        ticks: { font: { family: '"JetBrains Mono"', size: 10 }, color: '#f87171', callback: (v) => `${v}°` },
-        title: { display: true, text: 'Temp (°C)', color: '#f87171', font: { family: 'Inter', size: 10, weight: '600' } },
+        ticks: { font: { family: '"JetBrains Mono"', size: 10 }, color: '#F4F7FB', callback: (v) => `${v}°` },
+        title: { display: true, text: 'Temp (°C)', color: '#F4F7FB', font: { family: 'Inter', size: 10, weight: '600' } },
       },
       ySnow: {
         type: 'linear',
         position: 'right',
         beginAtZero: true,
         grid: { display: false },
-        ticks: { font: { family: '"JetBrains Mono"', size: 10 }, color: '#2dd4bf' },
-        title: { display: true, text: 'Snow (cm) / Wind (m/s)', color: '#2dd4bf', font: { family: 'Inter', size: 10, weight: '600' } },
+        ticks: { font: { family: '"JetBrains Mono"', size: 10 }, color: '#3B82F6' },
+        title: { display: true, text: 'Snow (cm) / Wind (m/s)', color: '#3B82F6', font: { family: 'Inter', size: 10, weight: '600' } },
       },
     },
   };
@@ -126,7 +126,7 @@ export default function MeteorogramChart({ series = [], obsTime = null }) {
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-            <Activity className="w-3.5 h-3.5 text-[#2dd4bf]" /> 72-Hour Rolling Meteorogram
+            <Activity className="w-3.5 h-3.5 text-[#3B82F6]" /> 72-Hour Rolling Meteorogram
           </span>
           <h3 className="font-display text-lg sm:text-xl font-semibold hv-ink mt-0.5">
             Temperature, Snowfall &amp; Wind Trend
@@ -138,7 +138,7 @@ export default function MeteorogramChart({ series = [], obsTime = null }) {
           </span>
         )}
       </div>
-      <div className="rounded-2xl border border-white/[0.07] bg-[#070a09]/80 p-3.5 h-[230px]">
+      <div className="rounded-2xl border border-white/[0.10] bg-[#05070B]/65 p-3.5 h-[230px]">
         <Chart type="bar" data={data} options={options} />
       </div>
     </div>

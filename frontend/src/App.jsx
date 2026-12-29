@@ -4,6 +4,7 @@ import { NAV_ITEMS } from './components/navItems';
 import ShaderBackground from './components/ShaderBackground';
 import LandingPage from './components/LandingPage';
 import CommandOverview from './components/CommandOverview';
+import LiveFeedGraph from './components/LiveFeedGraph';
 import VillageMap from './components/VillageMap';
 import DangerBulletin from './components/DangerBulletin';
 import WeatherTerrainCards from './components/WeatherTerrainCards';
@@ -128,7 +129,7 @@ export default function App() {
     null;
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col bg-[#030406]">
+    <div className="relative isolate flex min-h-dvh flex-col bg-[#05070B]">
       {/* Unified live-animated grainy ambient-orb WebGL shader (persistent across all pages) */}
       <ShaderBackground />
 
@@ -176,7 +177,7 @@ export default function App() {
             />
           ) : loading ? (
             <div className="hv-panel flex flex-col items-center justify-center gap-3 py-24">
-              <Loader2 className="w-7 h-7 animate-spin text-[#2dd4bf]" />
+              <Loader2 className="w-7 h-7 animate-spin text-[#3B82F6]" />
               <p className="text-sm font-medium hv-muted">
                 Connecting to HimVigil telemetry &amp; ML service…
               </p>
@@ -215,7 +216,7 @@ export default function App() {
                 <>
                   {isEvaluatingCustom && (
                     <div className="hv-panel flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs font-medium hv-ink">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#2dd4bf]" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#3B82F6]" />
                       <span>
                         Computing Horn 3×3 DEM slope/aspect, 7-day rolling Open-Meteo history &amp; live inference…
                       </span>
@@ -255,6 +256,10 @@ export default function App() {
                       />
                     }
                   />
+
+                  {activeSector && (
+                    <LiveFeedGraph sectorId={activeSector.isCustom ? null : activeSector.id} />
+                  )}
 
                   {activeSector && (
                     <section

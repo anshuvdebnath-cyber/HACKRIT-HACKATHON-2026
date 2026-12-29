@@ -92,7 +92,7 @@ export default function DangerBulletin({ village }) {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 gap-2 border-b border-white/[0.08]">
         <div>
           <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider hv-dim">
-            <MapPin className="w-3 h-3 text-[#2dd4bf]" />
+            <MapPin className="w-3 h-3 text-[#3B82F6]" />
             <span>
               {village.isCustom
                 ? `Custom GPS · ${village.lat?.toFixed(4)}°N, ${village.lng?.toFixed(4)}°E`
@@ -113,7 +113,7 @@ export default function DangerBulletin({ village }) {
           <span className="hv-subtle rounded-full px-2.5 py-1 text-[10px] font-mono font-medium inline-flex items-center gap-1.5 hv-muted">
             <span
               className="w-1.5 h-1.5 rounded-full"
-              style={{ backgroundColor: isMl ? '#22c55e' : '#f59e0b' }}
+              style={{ backgroundColor: isMl ? '#3B82F6' : 'rgba(244,247,251,0.45)' }}
             />
             {sourceLabel}
           </span>
@@ -185,11 +185,11 @@ export default function DangerBulletin({ village }) {
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r={radius} stroke="rgba(255,255,255,0.09)" strokeWidth="4" fill="transparent" />
               <circle
-                cx="50" cy="50" r={radius} stroke={flood.color || '#22c55e'} strokeWidth="4"
+                cx="50" cy="50" r={radius} stroke="#3B82F6" strokeWidth="4"
                 strokeDasharray={circ} strokeDashoffset={floodOffset} strokeLinecap="round" fill="transparent"
                 style={{
                   transition: 'stroke-dashoffset 0.7s ease-in-out',
-                  filter: `drop-shadow(0 0 6px ${(flood.color || '#22c55e')}88)`,
+                  filter: 'drop-shadow(0 0 6px rgba(59,130,246,0.65))',
                 }}
               />
             </svg>
@@ -210,13 +210,13 @@ export default function DangerBulletin({ village }) {
                 Snowmelt / GLOF
               </div>
               {village.isGlacialBasin && (
-                <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-[9px] font-semibold text-sky-300">
+                <span className="rounded-full border border-[#3B82F6]/35 bg-[#3B82F6]/15 px-2 py-0.5 text-[9px] font-semibold text-[#F4F7FB]">
                   Glacial
                 </span>
               )}
             </div>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="font-display text-xl font-semibold" style={{ color: flood.color || '#22c55e' }}>
+              <span className="font-display text-xl font-semibold text-[#3B82F6]">
                 {flood.level || 'Low'}
               </span>
               <span className="text-[11px] font-mono hv-muted">
@@ -286,10 +286,10 @@ export default function DangerBulletin({ village }) {
       </div>
 
       {advisory && advisory.targetSector === (village.fullName || village.name) && (
-        <div className="hv-card rounded-2xl p-4 space-y-2 border-emerald-500/30">
+        <div className="hv-card rounded-2xl p-4 space-y-2 border-[#3B82F6]/40">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
             <div>
-              <span className="text-[10px] font-mono font-semibold text-[#2dd4bf] uppercase">
+              <span className="text-[10px] font-mono font-semibold text-[#3B82F6] uppercase">
                 Dispatch {advisory.dispatchId}
               </span>
               <h5 className="font-display text-base font-semibold hv-ink">
@@ -301,12 +301,12 @@ export default function DangerBulletin({ village }) {
               onClick={handleCopyDispatch}
               className="hv-pill-dark inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium cursor-pointer"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-[#22c55e]" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-[#3B82F6]" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
           <p className="text-xs hv-ink leading-relaxed">
-            <b className="text-[#2dd4bf]">Action:</b> {advisory.recommendedAction}
+            <b className="text-[#3B82F6]">Action:</b> {advisory.recommendedAction}
           </p>
           <p className="text-[11px] font-mono hv-muted">
             {advisory.weatherSummary} · Top Driver: {advisory.primaryDriver}

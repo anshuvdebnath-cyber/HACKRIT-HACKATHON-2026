@@ -76,7 +76,7 @@ function createEawsMarkerIcon(eawsLevel, label, isSelected) {
 }
 
 function createCustomPinIcon(isLoading, eawsLevel) {
-  const color = isLoading ? '#2dd4bf' : getEawsMeta(eawsLevel).color;
+  const color = isLoading ? '#3B82F6' : getEawsMeta(eawsLevel).color;
   return L.divIcon({
     className: 'himvigil-custom-pin',
     html: `
@@ -193,21 +193,21 @@ export default function VillageMap({
   };
 
   return (
-    <div className="relative isolate z-0 w-full h-[380px] sm:h-[420px] lg:h-[440px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#070c0b] shadow-2xl">
-      {/* Subtle emerald-teal rim overlay on dark map (purely visual, non-interactive) */}
+    <div className="relative isolate z-0 w-full h-[380px] sm:h-[420px] lg:h-[440px] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#05070B]/70 shadow-2xl">
+      {/* Subtle Glacier Blue rim overlay on dark map (purely visual, non-interactive) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-[200]"
         style={{
           background:
-            'radial-gradient(ellipse 75% 65% at 50% 50%, rgba(20,184,166,0.06) 0%, transparent 65%), linear-gradient(180deg, rgba(6,10,9,0.22) 0%, transparent 18%, transparent 82%, rgba(6,10,9,0.38) 100%)',
+            'radial-gradient(ellipse 75% 65% at 50% 50%, rgba(59,130,246,0.08) 0%, transparent 65%), linear-gradient(180deg, rgba(5,7,11,0.25) 0%, transparent 18%, transparent 82%, rgba(5,7,11,0.42) 100%)',
         }}
       />
 
       {/* Top-Left Compact Hint Pill */}
       <div className="absolute top-3 left-3 z-[400] hidden sm:flex items-center gap-2 pointer-events-none">
         <div className="hv-popover flex items-center gap-2 rounded-full px-3 py-1 text-[10px] font-medium hv-muted">
-          <Mountain className="w-3 h-3 text-[#2dd4bf]" />
+          <Mountain className="w-3 h-3 text-[#3B82F6]" />
           <span className="hv-ink">{villages.length} Sectors</span>
           <span className="opacity-30">|</span>
           <Crosshair className="w-3 h-3" />
@@ -247,7 +247,7 @@ export default function VillageMap({
       )}
 
       {pinError && (
-        <div className="absolute top-12 left-3 z-[400] rounded-full border border-red-500/40 bg-red-950/90 px-3 py-1 text-[11px] text-red-200 shadow-md flex items-center gap-2">
+        <div className="absolute top-12 left-3 z-[400] rounded-full border border-[#3B82F6]/50 bg-[#05070B]/92 px-3 py-1 text-[11px] text-[#F4F7FB] shadow-md flex items-center gap-2">
           <span>{pinError}</span>
           <button type="button" onClick={() => setPinError(null)} className="font-bold cursor-pointer">×</button>
         </div>
@@ -277,7 +277,7 @@ export default function VillageMap({
               setPinError(null);
               onClearCustom?.();
             }}
-            className="ml-1 inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[10px] font-medium text-red-300 hover:bg-red-500/20 cursor-pointer"
+            className="ml-1 inline-flex items-center gap-1 rounded-full border border-white/20 px-2.5 py-1 text-[10px] font-medium text-[#F4F7FB] hover:bg-[#3B82F6]/25 cursor-pointer"
           >
             <Trash2 className="w-3 h-3" />
             Clear
@@ -312,14 +312,14 @@ export default function VillageMap({
               <div className="min-w-[230px] text-xs space-y-2 hv-ink">
                 {pin.loading ? (
                   <div className="py-3 flex items-center justify-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#2dd4bf]" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#3B82F6]" />
                     <span>Sampling Horn 3×3 DEM &amp; live weather…</span>
                   </div>
                 ) : pin.data ? (
                   <>
                     <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-1.5">
                       <div>
-                        <div className="text-[10px] font-bold uppercase text-[#2dd4bf]">
+                        <div className="text-[10px] font-bold uppercase text-[#3B82F6]">
                           Custom Geolocation
                         </div>
                         <div className="font-mono text-[11px] font-semibold">
@@ -364,7 +364,7 @@ export default function VillageMap({
                     </button>
                   </>
                 ) : (
-                  <div className="text-red-300">{pinError || 'Evaluation failed.'}</div>
+                  <div className="text-[#F4F7FB]/80">{pinError || 'Evaluation failed.'}</div>
                 )}
               </div>
             </Popup>

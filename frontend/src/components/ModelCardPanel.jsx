@@ -43,7 +43,7 @@ export default function ModelCardPanel() {
       <div className="hv-panel p-6 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-            <ShieldCheck className="w-4 h-4 text-[#22c55e]" /> Model Transparency
+            <ShieldCheck className="w-4 h-4 text-[#3B82F6]" /> Model Transparency
           </span>
           <span className="hv-subtle rounded-full px-3 py-0.5 text-[11px] font-mono hv-muted">
             v{card.version} · {card.model_family}
@@ -58,7 +58,7 @@ export default function ModelCardPanel() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="hv-card hv-glow-green p-4">
+        <div className="hv-card hv-glow-low p-4">
           <div className="text-[11px] hv-dim font-medium">Rows / Positives</div>
           <div className="text-2xl font-mono font-semibold hv-ink mt-1">
             {ds.total_rows?.toLocaleString()}{' '}
@@ -68,14 +68,14 @@ export default function ModelCardPanel() {
             train {ds.train_positives} · test {ds.test_positives}
           </div>
         </div>
-        <div className="hv-card hv-glow-sky p-4">
+        <div className="hv-card hv-glow-mid p-4">
           <div className="text-[11px] hv-dim font-medium">Held-Out ROC-AUC</div>
           <div className="text-2xl font-mono font-semibold hv-ink mt-1">{cal.roc_auc ?? '—'}</div>
           <div className="text-[11px] font-mono hv-dim">
             PR-AUC {cal.pr_auc ?? '—'} · Brier {cal.brier_score ?? '—'}
           </div>
         </div>
-        <div className="hv-card hv-glow-amber p-4">
+        <div className="hv-card hv-glow-high p-4">
           <div className="text-[11px] hv-dim font-medium">Calibrated Recall / F1</div>
           <div className="text-2xl font-mono font-semibold hv-ink mt-1">
             {cal.recall ?? '—'} <span className="text-sm font-normal hv-muted">/ {cal.f1 ?? '—'}</span>
@@ -96,9 +96,9 @@ export default function ModelCardPanel() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-6 hv-panel p-5 space-y-3">
           <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
-            <BarChart3 className="w-4 h-4 text-[#2dd4bf]" /> Leave-Season-Out Group CV
+            <BarChart3 className="w-4 h-4 text-[#3B82F6]" /> Leave-Season-Out Group CV
           </div>
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#080c0b]/75">
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.10] bg-[#05070B]/55">
             <table className="w-full text-xs text-left">
               <thead className="text-[10px] font-mono uppercase tracking-wider font-semibold hv-dim border-b border-white/[0.08]">
                 <tr>
@@ -136,7 +136,7 @@ export default function ModelCardPanel() {
 
         <div className="lg:col-span-6 hv-panel p-5 space-y-3">
           <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
-            <Database className="w-4 h-4 text-[#2dd4bf]" /> Top Global Mean |TreeSHAP|
+            <Database className="w-4 h-4 text-[#3B82F6]" /> Top Global Mean |TreeSHAP|
           </div>
           <div className="hv-card rounded-2xl p-4 space-y-2.5">
             {(card.top_features_mean_abs_shap || []).slice(0, 8).map((f) => {
@@ -153,7 +153,7 @@ export default function ModelCardPanel() {
                       className="h-full rounded-full"
                       style={{
                         width: `${pct}%`,
-                        background: 'linear-gradient(90deg, #22c55e, #2dd4bf)',
+                        background: 'linear-gradient(90deg, rgba(59,130,246,0.65), #F4F7FB)',
                       }}
                     />
                   </div>
@@ -166,7 +166,7 @@ export default function ModelCardPanel() {
 
       <div className="hv-panel p-5 space-y-2">
         <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
-          <Info className="w-4 h-4 text-[#2dd4bf]" /> Known Limitations &amp; Disclaimer
+          <Info className="w-4 h-4 text-[#3B82F6]" /> Known Limitations &amp; Disclaimer
         </div>
         <ul className="list-disc list-inside text-xs hv-muted space-y-1 leading-relaxed">
           {(card.known_limitations || []).map((note, idx) => (

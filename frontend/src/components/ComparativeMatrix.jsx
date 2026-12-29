@@ -101,7 +101,7 @@ export default function ComparativeMatrix({ villages = [], onSelectVillage, onSw
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#080c0b]/75">
+      <div className="overflow-x-auto rounded-2xl border border-white/[0.10] bg-[#05070B]/55">
         <table className="w-full text-left text-xs">
           <thead className="text-[10px] font-mono uppercase tracking-wider font-semibold hv-dim border-b border-white/[0.08]">
             <tr>
@@ -156,8 +156,12 @@ export default function ComparativeMatrix({ villages = [], onSelectVillage, onSw
                     <td className="py-3 px-3 whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <span
-                          className="w-5 h-5 rounded-full text-[10px] font-mono font-bold text-white flex items-center justify-center"
-                          style={{ backgroundColor: meta.color, boxShadow: `0 0 8px ${meta.color}66` }}
+                          className="w-5 h-5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center"
+                          style={{
+                            backgroundColor: meta.color,
+                            color: meta.level === 5 ? '#05070B' : '#F4F7FB',
+                            boxShadow: meta.level >= 3 ? `0 0 8px ${meta.color}` : 'none',
+                          }}
                         >
                           {meta.level}
                         </span>

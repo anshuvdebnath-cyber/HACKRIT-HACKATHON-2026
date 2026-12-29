@@ -9,10 +9,11 @@ const VERTEX_SHADER = `
   }
 `;
 
-// Unified live-animated moody ambient-orb WebGL shader applied consistently
-// across every page of the site (zero mode switching / zero tab glitches).
-// Luminance is toned down and filmically rolled off so crisp white UI text
-// remains effortlessly readable everywhere. Strictly non-interactive with mouse.
+// Unified strict 3-color live-animated WebGL shader:
+//   Obsidian (#05070B), Glacier Blue (#3B82F6), Snow White (#F4F7FB)
+// Runs continuously across EVERY page and section with clearly perceptible
+// smooth orbital motion, tactile film grain, and controlled glare so white text
+// stays effortlessly readable. Strictly non-interactive with mouse/pointer.
 const FRAGMENT_SHADER = `
   precision highp float;
   varying vec2 v_uv;
@@ -37,98 +38,79 @@ const FRAGMENT_SHADER = `
     vec2 uv = v_uv;
     float aspect = max(u_resolution.x / max(u_resolution.y, 1.0), 0.5);
     vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
-    float t = u_time * 0.36;
 
-    // Gentle autonomous liquid drift
+    // Clearly visible smooth orbital drift
+    float t = u_time * 0.72;
+
+    // Gentle liquid domain warp
     vec2 warp = vec2(
-      sin(p.y * 2.3 + t * 0.62) * 0.042 + cos(p.x * 1.8 - t * 0.46) * 0.028,
-      cos(p.x * 2.1 + t * 0.52) * 0.036 + sin(p.y * 1.7 + t * 0.68) * 0.026
+      sin(p.y * 2.5 + t * 0.75) * 0.055 + cos(p.x * 1.9 - t * 0.58) * 0.038,
+      cos(p.x * 2.2 + t * 0.64) * 0.048 + sin(p.y * 1.8 + t * 0.72) * 0.034
     );
     vec2 pw = p + warp;
 
-    // Deep pitch-obsidian base
-    vec3 col = vec3(0.008, 0.011, 0.016);
+    // Strict 3-color palette definitions
+    vec3 obsidian    = vec3(0.020, 0.027, 0.043); // #05070B
+    vec3 glacierBlue = vec3(0.231, 0.510, 0.965); // #3B82F6
+    vec3 snowWhite   = vec3(0.957, 0.969, 0.984); // #F4F7FB
 
-    // Drifting ambient orbs (exact reference palette, moody low-glare exposure)
-    vec2 cBlueMain = vec2(
-      0.34 * aspect * 0.55 + sin(t * 0.58) * 0.14,
-      -0.08 + cos(t * 0.45) * 0.10
+    // Autonomous drifting orb paths spanning visibly across the viewport
+    vec2 cMain = vec2(
+      0.30 * aspect * 0.55 + sin(t * 0.62) * 0.28,
+      0.04 + cos(t * 0.48) * 0.18
     );
-    vec2 cBlueCorner = vec2(
-      0.68 * aspect * 0.55 + cos(t * 0.42 + 1.0) * 0.12,
-      -0.30 + sin(t * 0.50) * 0.08
+    vec2 cSecondary = vec2(
+      -0.44 * aspect * 0.55 + cos(t * 0.52 + 1.4) * 0.26,
+      -0.16 + sin(t * 0.44 + 0.7) * 0.19
     );
-    vec2 cBlueArcTop = vec2(
-      0.16 * aspect * 0.55 + sin(t * 0.48 + 2.2) * 0.11,
-      0.30 + cos(t * 0.39) * 0.08
+    vec2 cSweep = vec2(
+      0.62 * aspect * 0.55 + sin(t * 0.39 + 2.8) * 0.24,
+      -0.28 + cos(t * 0.56 + 1.9) * 0.16
     );
     vec2 cEclipse = vec2(
-      0.20 * aspect * 0.55 + sin(t * 0.36 + 0.6) * 0.09,
-      0.26 + cos(t * 0.44 + 0.3) * 0.07
+      cMain.x - 0.06 + sin(t * 0.44 + 0.6) * 0.11,
+      cMain.y + 0.20 + cos(t * 0.51 + 0.3) * 0.09
     );
-    vec2 cSage = vec2(
-      -0.08 * aspect * 0.55 + cos(t * 0.44 + 1.7) * 0.14,
-      -0.34 + sin(t * 0.52 + 0.8) * 0.08
-    );
-    vec2 cSkyLeft = vec2(
-      -0.78 * aspect * 0.55 + sin(t * 0.34 + 2.9) * 0.15,
-      -0.02 + cos(t * 0.40 + 1.4) * 0.13
-    );
-    vec2 cMauve = vec2(
-      0.86 * aspect * 0.55 + sin(t * 0.30 + 4.0) * 0.09,
-      0.18 + cos(t * 0.37 + 2.1) * 0.12
+    vec2 cCrest = vec2(
+      -0.06 + sin(t * 0.47 + 3.2) * 0.30,
+      0.30 + cos(t * 0.38 + 2.1) * 0.14
     );
 
-    float fBlueMain   = softBlob(pw, cBlueMain,   vec2(0.56, 0.44), -0.35 + sin(t * 0.24) * 0.14, 1.50);
-    float fBlueCorner = softBlob(pw, cBlueCorner, vec2(0.50, 0.36),  0.18, 1.60);
-    float fBlueArc    = softBlob(pw, cBlueArcTop, vec2(0.46, 0.30), -0.22, 1.95);
-    float fSage       = softBlob(pw, cSage,       vec2(0.32, 0.26),  0.20, 2.05);
-    float fSkyLeft    = softBlob(pw, cSkyLeft,    vec2(0.36, 0.40),  0.10, 1.85);
-    float fMauve      = softBlob(pw, cMauve,      vec2(0.28, 0.40), -0.15, 2.15);
+    float pulse1 = 1.0 + sin(t * 0.58) * 0.08;
+    float pulse2 = 1.0 + cos(t * 0.46 + 1.2) * 0.10;
 
-    float dLeft = length((pw - cSkyLeft) / vec2(0.28, 0.31));
-    float skyRim = exp(-pow((dLeft - 0.85) * 3.4, 2.0));
+    float fMain      = softBlob(pw, cMain,      vec2(0.58, 0.42) * pulse1, -0.32 + sin(t * 0.28) * 0.24, 1.45);
+    float fSecondary = softBlob(pw, cSecondary, vec2(0.46, 0.38) * pulse2,  0.22 + cos(t * 0.26) * 0.20, 1.65);
+    float fSweep     = softBlob(pw, cSweep,     vec2(0.52, 0.34),          -0.18 + sin(t * 0.31) * 0.18, 1.55);
+    float fCrest     = softBlob(pw, cCrest,     vec2(0.38, 0.26),           0.15,                        1.95);
 
-    // Restrained moody cobalt, steel-cerulean, muted sage, taupe-bronze, dusty mauve
-    vec3 cobaltDeep  = vec3(0.055, 0.195, 0.415);
-    vec3 cerulean    = vec3(0.110, 0.295, 0.475);
-    vec3 skySoft     = vec3(0.210, 0.370, 0.485);
-    vec3 sageOlive   = vec3(0.185, 0.255, 0.220);
-    vec3 warmTaupe   = vec3(0.265, 0.215, 0.165);
-    vec3 darkBronze  = vec3(0.125, 0.088, 0.052);
-    vec3 dustyMauve  = vec3(0.320, 0.220, 0.270);
+    // Subtle thin halo ring around secondary orb (monochromatic Glacier Blue / White)
+    float dSec = length((pw - cSecondary) / (vec2(0.32, 0.30) * pulse2));
+    float secRim = exp(-pow((dSec - 0.88) * 3.8, 2.0));
 
-    col += cobaltDeep * clamp(fBlueMain * 1.05 + fBlueCorner * 0.88 + fBlueArc * 0.65, 0.0, 1.25);
-    col += cerulean   * clamp(fBlueMain * 0.56 + fBlueCorner * 0.45 + fBlueArc * 0.24, 0.0, 0.90);
-    col += skySoft    * clamp(pow(max(fBlueMain, 0.0), 1.8) * 0.34 + fSkyLeft * 0.38 + skyRim * 0.24, 0.0, 0.65);
-    col += sageOlive  * fSage * 0.72;
-    col += dustyMauve * fMauve * 0.36;
+    // Combine strictly using Obsidian, Glacier Blue, and Snow White
+    vec3 col = obsidian;
+    col += glacierBlue * clamp(fMain * 0.58 + fSweep * 0.46 + fSecondary * 0.40 + fCrest * 0.28, 0.0, 0.92);
+    col += mix(glacierBlue, snowWhite, 0.45) * clamp(pow(max(fMain, 0.0), 1.9) * 0.22 + secRim * 0.16, 0.0, 0.34);
 
-    // Signature eclipsed warm taupe/bronze ring & pitch-dark oval core
-    float fBronzeRing = softBlob(pw, cEclipse + vec2(0.05, 0.02), vec2(0.30, 0.17), -0.18, 1.85);
-    float fVoidCore   = softBlob(pw, cEclipse, vec2(0.18, 0.095), -0.20, 2.55);
-    float fWarmHalo   = softBlob(pw, cEclipse + vec2(0.13, 0.02), vec2(0.22, 0.13), -0.12, 2.25);
+    // Eclipsed obsidian hollow oval cutting softly into the main orb (exact reference motif)
+    float fVoidCore = softBlob(pw, cEclipse, vec2(0.20, 0.11), -0.22 + sin(t * 0.22) * 0.15, 2.25);
+    col = mix(col, obsidian * 0.72, clamp(fVoidCore * 0.92, 0.0, 0.92));
 
-    col = mix(col, mix(darkBronze, warmTaupe, clamp(fWarmHalo * 1.20, 0.0, 1.0)), clamp(fBronzeRing * 0.88, 0.0, 0.88));
-    col = mix(col, vec3(0.012, 0.009, 0.006), clamp(fVoidCore * 0.98, 0.0, 0.98));
+    // Soft filmic shoulder to prevent bright glare behind white text
+    col = col / (1.0 + col * 0.72);
 
-    float upperRim = softBlob(pw, cEclipse + vec2(-0.08, -0.09), vec2(0.24, 0.10), -0.15, 2.8);
-    col += skySoft * upperRim * 0.20;
-
-    // Soft photographic shoulder so highlights never clip into glare behind white text
-    col = col / (1.0 + col * 0.62);
-
-    // Tactile photographic film grain / stipple texture
-    float gSeed = floor(u_time * 10.0) * 0.41;
+    // Crisp animated photographic film grain
+    float gSeed = floor(u_time * 12.0) * 0.41;
     float g1 = hash21(gl_FragCoord.xy + gSeed);
     float g2 = hash21(gl_FragCoord.xy * 0.5 + gSeed * 1.3 + 27.1);
     float grain = (g1 * 0.62 + g2 * 0.38) - 0.5;
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col += grain * 0.072 * (0.30 + 1.10 * smoothstep(0.01, 0.38, luma));
+    col += grain * 0.068 * (0.28 + 1.15 * smoothstep(0.01, 0.36, luma));
 
-    // Gentle edge vignette for editorial depth
-    float vig = smoothstep(1.42, 0.35, length((uv - 0.5) * vec2(1.12, 1.04)));
-    col *= mix(0.68, 1.0, vig);
+    // Subtle edge vignette anchored to obsidian
+    float vig = smoothstep(1.48, 0.32, length((uv - 0.5) * vec2(1.08, 1.04)));
+    col = mix(obsidian * 0.7, col, vig);
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
@@ -233,12 +215,11 @@ export default function ShaderBackground() {
       className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden hv-shader-fallback-hero"
     >
       <canvas ref={canvasRef} className="w-full h-full block pointer-events-none select-none" />
-      {/* Subtle dark veil so foreground text stays effortlessly readable at all times */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'linear-gradient(180deg, rgba(4,6,9,0.22) 0%, rgba(4,6,9,0.10) 45%, rgba(4,6,9,0.34) 100%)',
+            'linear-gradient(180deg, rgba(5,7,11,0.18) 0%, rgba(5,7,11,0.08) 50%, rgba(5,7,11,0.28) 100%)',
         }}
       />
     </div>

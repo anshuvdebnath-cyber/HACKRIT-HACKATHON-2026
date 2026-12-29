@@ -18,7 +18,7 @@ function SliderRow({ label, value, display, min, max, step = 1, onChange, hint }
     <div className="space-y-1.5">
       <div className="flex justify-between items-center text-xs">
         <span className="font-medium hv-ink">{label}</span>
-        <span className="hv-subtle rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#2dd4bf]">
+        <span className="hv-subtle rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#3B82F6]">
           {display}
         </span>
       </div>
@@ -112,10 +112,10 @@ export default function ScenarioSimulator({ baseVillage }) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#2dd4bf]" /> Interactive Lab
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#3B82F6]" /> Interactive Lab
             </span>
             <span className="hv-subtle rounded-full px-2.5 py-0.5 text-[10px] font-mono inline-flex items-center gap-1 hv-muted">
-              <Cpu className={`w-3 h-3 text-[#22c55e] ${syncing ? 'animate-spin' : ''}`} />
+              <Cpu className={`w-3 h-3 text-[#3B82F6] ${syncing ? 'animate-spin' : ''}`} />
               {syncing ? 'Evaluating…' : isMl ? 'XGBoost v2 (live)' : 'Physics Preview'}
             </span>
           </div>
@@ -189,8 +189,12 @@ export default function ScenarioSimulator({ baseVillage }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="hv-panel p-5 flex items-center gap-4">
               <div
-                className="w-14 h-14 rounded-2xl flex flex-col items-center justify-center text-white flex-shrink-0"
-                style={{ backgroundColor: eaws.color, boxShadow: `0 0 18px ${eaws.color}66` }}
+                className="w-14 h-14 rounded-2xl flex flex-col items-center justify-center flex-shrink-0"
+                style={{
+                  backgroundColor: eaws.color,
+                  color: eaws.level === 5 ? '#05070B' : '#F4F7FB',
+                  boxShadow: eaws.level >= 3 ? `0 0 18px ${eaws.color}` : 'none',
+                }}
               >
                 <span className="text-[9px] uppercase font-semibold opacity-90">EAWS</span>
                 <span className="text-2xl font-mono font-bold leading-none">{eaws.level}</span>
@@ -213,10 +217,10 @@ export default function ScenarioSimulator({ baseVillage }) {
 
             <div className="hv-panel p-5 flex items-center gap-4">
               <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center text-white flex-shrink-0"
+                className="w-14 h-14 rounded-2xl flex items-center justify-center text-[#F4F7FB] flex-shrink-0"
                 style={{
-                  backgroundColor: flood.color || '#22c55e',
-                  boxShadow: `0 0 18px ${(flood.color || '#22c55e')}66`,
+                  backgroundColor: '#3B82F6',
+                  boxShadow: '0 0 18px rgba(59,130,246,0.55)',
                 }}
               >
                 <Droplets className="w-6 h-6" />
@@ -227,7 +231,7 @@ export default function ScenarioSimulator({ baseVillage }) {
                   <span className="text-2xl font-mono font-semibold hv-ink">
                     {Number(flood.score ?? 0).toFixed(0)}
                   </span>
-                  <span className="text-sm font-display font-semibold" style={{ color: flood.color || '#22c55e' }}>
+                  <span className="text-sm font-display font-semibold text-[#3B82F6]">
                     {flood.level}
                   </span>
                 </div>
