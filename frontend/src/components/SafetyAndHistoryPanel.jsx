@@ -30,49 +30,62 @@ export default function SafetyAndHistoryPanel() {
 
   useEffect(() => {
     let active = true;
-    fetchHistory(null, 40).then((rows) => { if (active) setHistory(rows); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    fetchHistory(null, 40)
+      .then((rows) => {
+        if (active) setHistory(rows);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 glass-box p-6 space-y-4">
-          <div className="pb-3 border-b border-current/10">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest ink-muted opacity-75">
-              <CheckSquare className="w-3.5 h-3.5" /> Field Preparedness
+        <div className="lg:col-span-7 hv-panel p-6 space-y-4">
+          <div className="pb-3 border-b border-white/[0.08]">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+              <CheckSquare className="w-3.5 h-3.5 text-[#2dd4bf]" /> Field Preparedness
             </span>
-            <h2 className="font-display text-2xl font-normal ink-primary mt-0.5">
+            <h2 className="font-display text-2xl font-semibold hv-ink mt-0.5">
               Safety Checklist &amp; Decision Guide
             </h2>
           </div>
 
           <div className="space-y-2">
             {CHECKLIST.map((c, idx) => (
-              <div key={idx} className="glass-subtle rounded-2xl p-3.5 flex items-start justify-between gap-3 text-xs">
+              <div key={idx} className="hv-card rounded-2xl p-3.5 flex items-start justify-between gap-3 text-xs">
                 <div className="flex items-start gap-2.5">
-                  <span className="btn-accent w-5 h-5 rounded-full font-mono text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <span className="hv-pill-white w-5 h-5 rounded-full font-mono text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
                     {idx + 1}
                   </span>
-                  <span className="ink-primary leading-relaxed">{c.item}</span>
+                  <span className="hv-ink leading-relaxed">{c.item}</span>
                 </div>
-                <span className="glass-subtle rounded-full px-2.5 py-0.5 text-[10px] font-medium flex-shrink-0">{c.tag}</span>
+                <span className="hv-subtle rounded-full px-2.5 py-0.5 text-[10px] font-mono hv-muted flex-shrink-0">
+                  {c.tag}
+                </span>
               </div>
             ))}
           </div>
 
-          <div className="glass-subtle rounded-2xl p-4 space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ink-primary">
-              <Compass className="w-3.5 h-3.5" /> EAWS Travel Decision Matrix
+          <div className="hv-card rounded-2xl p-4 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
+              <Compass className="w-3.5 h-3.5 text-[#2dd4bf]" /> EAWS Travel Decision Matrix
             </div>
             <div className="space-y-2">
               {EAWS_SCALE.map((t) => (
                 <div key={t.level} className="flex items-start gap-2.5 text-xs">
-                  <span className="w-5 h-5 rounded-full text-[10px] font-mono font-bold text-white flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: t.color }}>
+                  <span
+                    className="w-5 h-5 rounded-full text-[10px] font-mono font-bold text-white flex items-center justify-center flex-shrink-0 mt-0.5"
+                    style={{ backgroundColor: t.color }}
+                  >
                     {t.level}
                   </span>
-                  <span className="ink-muted">
-                    <b className="ink-primary">{t.label}:</b> {t.brief}
+                  <span className="hv-muted">
+                    <b className="hv-ink">{t.label}:</b> {t.brief}
                   </span>
                 </div>
               ))}
@@ -81,23 +94,23 @@ export default function SafetyAndHistoryPanel() {
         </div>
 
         <div className="lg:col-span-5 space-y-5">
-          <div className="glass-box p-6 space-y-3">
-            <div className="pb-3 border-b border-current/10">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest ink-muted opacity-75">
-                <PhoneCall className="w-3.5 h-3.5" /> Emergency Response
+          <div className="hv-panel hv-glow-red p-6 space-y-3">
+            <div className="pb-3 border-b border-white/[0.08]">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+                <PhoneCall className="w-3.5 h-3.5 text-[#ef4444]" /> Emergency Response
               </span>
-              <h3 className="font-display text-xl font-normal ink-primary mt-0.5">
+              <h3 className="font-display text-xl font-semibold hv-ink mt-0.5">
                 Indian Himalayan Helplines
               </h3>
             </div>
             <div className="space-y-2">
               {HELPLINES.map((h) => (
-                <div key={h.org} className="glass-subtle rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div key={h.org} className="hv-card rounded-2xl p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold ink-primary">{h.org}</div>
-                    <div className="text-[11px] ink-muted opacity-75">{h.note}</div>
+                    <div className="text-xs font-semibold hv-ink">{h.org}</div>
+                    <div className="text-[11px] hv-dim">{h.note}</div>
                   </div>
-                  <span className="font-mono font-bold text-xs text-white px-2.5 py-1 rounded-full flex-shrink-0" style={{ backgroundColor: '#dc2626' }}>
+                  <span className="font-mono font-bold text-[11px] px-2.5 py-1 rounded-full flex-shrink-0 border border-red-500/40 bg-red-500/15 text-red-300">
                     {h.num}
                   </span>
                 </div>
@@ -105,11 +118,11 @@ export default function SafetyAndHistoryPanel() {
             </div>
           </div>
 
-          <div className="glass-box p-6 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ink-primary">
-              <ShieldAlert className="w-4 h-4" style={{ color: '#dc2626' }} /> If Caught in a Slide
+          <div className="hv-panel p-6 space-y-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider hv-ink">
+              <ShieldAlert className="w-4 h-4 text-[#ef4444]" /> If Caught in a Slide
             </div>
-            <ul className="list-disc list-inside text-xs ink-muted space-y-1.5 leading-relaxed">
+            <ul className="list-disc list-inside text-xs hv-muted space-y-1.5 leading-relaxed">
               <li>Escape diagonally off the slab path toward ridges or sturdy trees if possible.</li>
               <li>Discard poles/skis; deploy airbag pack if equipped and stay near the surface.</li>
               <li>Cup one hand tightly over your mouth and nose to form an air pocket before snow sets.</li>
@@ -119,20 +132,20 @@ export default function SafetyAndHistoryPanel() {
         </div>
       </div>
 
-      <div className="glass-box p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-current/10">
+      <div className="hv-panel p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest ink-muted opacity-75">
-              <History className="w-3.5 h-3.5" /> Audit Trail
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+              <History className="w-3.5 h-3.5 text-[#2dd4bf]" /> Audit Trail
             </span>
-            <h3 className="font-display text-xl font-normal ink-primary mt-0.5">
+            <h3 className="font-display text-xl font-semibold hv-ink mt-0.5">
               Recent Risk Evaluations Log
             </h3>
           </div>
           <button
             type="button"
             onClick={loadHistory}
-            className="glass-subtle inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer"
+            className="hv-pill-dark inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -140,14 +153,14 @@ export default function SafetyAndHistoryPanel() {
         </div>
 
         {history.length === 0 ? (
-          <div className="glass-subtle rounded-2xl p-6 text-center text-xs ink-muted">
+          <div className="hv-card rounded-2xl p-6 text-center text-xs hv-muted">
             <BookOpen className="w-5 h-5 mx-auto mb-1 opacity-60" />
             No logged evaluations yet. Visit the Risk Map to record live evaluations.
           </div>
         ) : (
-          <div className="overflow-x-auto glass-subtle rounded-2xl">
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#080c0b]/75">
             <table className="w-full text-left text-xs">
-              <thead className="text-[10px] uppercase font-semibold tracking-wider ink-muted border-b border-current/10">
+              <thead className="text-[10px] font-mono uppercase font-semibold tracking-wider hv-dim border-b border-white/[0.08]">
                 <tr>
                   <th className="py-2.5 px-3">Timestamp</th>
                   <th className="py-2.5 px-3">Sector / Pin</th>
@@ -157,21 +170,28 @@ export default function SafetyAndHistoryPanel() {
                   <th className="py-2.5 px-3">Source</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-current/10 font-mono">
+              <tbody className="divide-y divide-white/[0.06] font-mono">
                 {history.map((h) => {
                   const meta = getEawsMeta(h.avalancheRisk?.eawsLevel ?? 1);
                   return (
-                    <tr key={h.id} className="hover:bg-white/10">
-                      <td className="py-2 px-3 text-[11px] ink-muted whitespace-nowrap">{String(h.timestamp || '').replace('T', ' ').slice(0, 19)}</td>
-                      <td className="py-2 px-3 font-sans font-medium ink-primary">{h.villageName}</td>
+                    <tr key={h.id} className="hover:bg-white/[0.035]">
+                      <td className="py-2 px-3 text-[11px] hv-dim whitespace-nowrap">
+                        {String(h.timestamp || '').replace('T', ' ').slice(0, 19)}
+                      </td>
+                      <td className="py-2 px-3 font-sans font-medium hv-ink">{h.villageName}</td>
                       <td className="py-2 px-3 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: meta.color }}>
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white"
+                          style={{ backgroundColor: meta.color }}
+                        >
                           L{meta.level} · {Number(h.avalancheRisk?.score ?? 0).toFixed(1)}
                         </span>
                       </td>
-                      <td className="py-2 px-3">{Number(h.floodRisk?.score ?? 0).toFixed(0)}</td>
-                      <td className="py-2 px-3 text-[11px]">{h.weather?.snowDepthCm ?? 0}cm / {h.weather?.rain24hMm ?? 0}mm / {h.weather?.tempMeanC ?? 0}°C</td>
-                      <td className="py-2 px-3 text-[10px] ink-muted opacity-80">{h.source}</td>
+                      <td className="py-2 px-3 hv-ink">{Number(h.floodRisk?.score ?? 0).toFixed(0)}</td>
+                      <td className="py-2 px-3 text-[11px] hv-muted">
+                        {h.weather?.snowDepthCm ?? 0}cm / {h.weather?.rain24hMm ?? 0}mm / {h.weather?.tempMeanC ?? 0}°C
+                      </td>
+                      <td className="py-2 px-3 text-[10px] hv-dim">{h.source}</td>
                     </tr>
                   );
                 })}

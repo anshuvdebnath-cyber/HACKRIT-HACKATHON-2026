@@ -3,44 +3,65 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import {
-  ArrowRight,
-  Compass,
-  SlidersHorizontal,
-  ShieldCheck,
+  ArrowUpRight,
   CloudSnow,
   Mountain,
   Brain,
   Droplets,
   BookOpen,
+  ShieldCheck,
+  SlidersHorizontal,
   Activity,
-  Sparkles,
 } from 'lucide-react';
 import { EAWS_SCALE, getEawsMeta } from '../services/riskService';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-const FEATURES = [
+const CAPABILITIES = [
   {
     icon: CloudSnow,
     title: '7-Day Rolling SI Telemetry',
-    desc: 'Open-Meteo live weather in exact ERA5-Land SI units (m/s wind, cm snow, mm rain) with lapse-rate & hypsometric elevation correction.',
+    desc: 'Live Open-Meteo ERA5-Land meteorological forcing in exact SI units (m/s, cm, mm) with lapse-rate & hypsometric correction.',
   },
   {
     icon: Mountain,
     title: 'Horn 3×3 DEM Terrain',
-    desc: 'Central-difference 9-point kernel on Copernicus DEM GLO-90 deriving true slope, aspect bearing, curvature & leeward wind-loading.',
+    desc: 'Central-difference 9-point kernel on Copernicus DEM GLO-90 deriving true slope angle, aspect bearing, curvature & wind loading.',
   },
   {
     icon: Brain,
     title: 'Calibrated XGBoost v2',
-    desc: 'Trained on exact-date HiAVALDB snow avalanches & same-coordinate snow-covered hard negatives with Leave-Season-Out CV & isotonic calibration.',
+    desc: 'Trained on exact-date HiAVALDB snow avalanches and same-coordinate snow-covered hard negatives with Leave-Season-Out CV.',
   },
   {
     icon: Droplets,
-    title: 'Signed TreeSHAP & SWE Runoff',
-    desc: 'Unmodified pred_contribs log-odds explanations paired with a degree-day snowmelt/GLOF engine bounded by real snowpack water equivalent.',
+    title: 'TreeSHAP & SWE Runoff',
+    desc: 'Unmodified signed pred_contribs log-odds drivers paired with a snowpack-bounded degree-day melt & GLOF runoff model.',
   },
 ];
+
+function MiniRing({ value = 0, color = '#22c55e', size = 40 }) {
+  const r = 16;
+  const c = 2 * Math.PI * r;
+  const pct = Math.min(100, Math.max(0, Number(value) || 0));
+  const offset = c - (pct / 100) * c;
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" className="-rotate-90 flex-shrink-0">
+      <circle cx="20" cy="20" r={r} stroke="rgba(255,255,255,0.1)" strokeWidth="2.5" fill="none" />
+      <circle
+        cx="20"
+        cy="20"
+        r={r}
+        stroke={color}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeDasharray={c}
+        strokeDashoffset={offset}
+        fill="none"
+      />
+    </svg>
+  );
+}
 
 export default function LandingPage({
   villages = [],
@@ -56,22 +77,22 @@ export default function LandingPage({
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-        tl.from('.outpost-hero-el', {
-          y: 26,
+        tl.from('.hv-hero-anim', {
+          y: 30,
           autoAlpha: 0,
-          duration: 0.75,
-          stagger: 0.08,
+          duration: 0.78,
+          stagger: 0.09,
         });
 
-        gsap.set('.outpost-reveal', { y: 26, autoAlpha: 0 });
-        ScrollTrigger.batch('.outpost-reveal', {
+        gsap.set('.hv-reveal', { y: 26, autoAlpha: 0 });
+        ScrollTrigger.batch('.hv-reveal', {
           start: 'top 88%',
           once: true,
           onEnter: (batch) =>
             gsap.to(batch, {
               y: 0,
               autoAlpha: 1,
-              duration: 0.65,
+              duration: 0.62,
               ease: 'power2.out',
               stagger: 0.07,
               overwrite: true,
@@ -94,153 +115,181 @@ export default function LandingPage({
   const mlOnline = Boolean(modelStatus?.connected && modelStatus?.modelLoaded);
 
   return (
-    <div ref={rootRef} className="space-y-8 pb-8">
-      {/* CENTERED FROSTED GLASS HERO (exact OUTPOST-HACKATHON rhythm) */}
-      <section className="glass-box px-6 py-12 text-center sm:px-14 sm:py-16 lg:py-20">
-        <div className="outpost-hero-el glass-subtle mx-auto mb-5 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>
-            {mlOnline
-              ? 'Live Open-Meteo + Calibrated XGBoost v2 Online'
-              : 'Live Open-Meteo + Physics Engine Active'}
-          </span>
-        </div>
-
-        <h1 className="outpost-hero-el font-display mx-auto max-w-4xl text-4xl font-normal tracking-tight sm:text-6xl lg:text-[64px] ink-primary">
-          Read the Himalayas before the snowpack moves.
-        </h1>
-
-        <p className="outpost-hero-el mx-auto mt-5 max-w-2xl text-sm sm:text-lg leading-relaxed ink-muted opacity-90">
-          Real-time avalanche danger ratings, 7-day rolling meteorological forcing, Horn 3×3 DEM terrain geometry, signed TreeSHAP attributions, and SWE-bounded snowmelt monitoring in one refractive workspace.
-        </p>
-
-        <div className="outpost-hero-el mt-8 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('map')}
-            className="btn-accent inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium cursor-pointer"
-          >
-            <Compass className="w-4 h-4" />
-            Open Risk Map
-            <ArrowRight className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('simulator')}
-            className="glass-subtle inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium cursor-pointer hover:scale-[1.02]"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            What-If Simulator
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('model')}
-            className="glass-subtle inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-medium cursor-pointer hover:scale-[1.02]"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            Model Card
-          </button>
-        </div>
-
-        {/* Live Telemetry Pill Metrics */}
-        <div className="outpost-hero-el mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="glass-subtle rounded-2xl p-4 text-left">
-            <div className="text-[11px] font-medium uppercase tracking-wider ink-muted opacity-75">
-              Monitored
-            </div>
-            <div className="mt-1 font-mono text-2xl font-semibold ink-primary">
-              {villages.length || '—'}
-            </div>
-            <div className="text-[11px] ink-muted opacity-80">Himalayan sectors</div>
+    <div ref={rootRef} className="space-y-16 pb-10">
+      {/* IMAGE 1 EDITORIAL HERO — Open dark canvas letting the live grainy drifting orbs breathe */}
+      <section className="flex min-h-[calc(100dvh-110px)] flex-col justify-end pb-6 pt-16 sm:pb-10 lg:pb-12">
+        <div className="space-y-6">
+          <div className="hv-hero-anim flex flex-wrap items-center gap-3 text-xs font-medium tracking-wide hv-muted">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-mono text-[#e8eeec] backdrop-blur-md">
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: mlOnline ? '#22c55e' : '#f59e0b',
+                  boxShadow: mlOnline ? '0 0 8px rgba(34,197,94,0.9)' : '0 0 8px rgba(245,158,11,0.8)',
+                }}
+              />
+              {mlOnline ? 'Calibrated XGBoost v2 Online' : 'Physics Baseline Active'}
+            </span>
+            <span className="text-[11px] opacity-80">
+              Open-Meteo ERA5-Land · Copernicus DEM GLO-90 · HiAVALDB
+            </span>
           </div>
 
-          <div className="glass-subtle rounded-2xl p-4 text-left">
-            <div className="text-[11px] font-medium uppercase tracking-wider ink-muted opacity-75">
-              EAWS 3+ Alerts
-            </div>
-            <div className="mt-1 font-mono text-2xl font-semibold ink-primary">
-              {villages.length ? alertCount : '—'}
-            </div>
-            <div className="truncate text-[11px] ink-muted opacity-80">
-              {highest ? `Peak: ${highest.name}` : 'Syncing feed'}
+          {/* Signature Image 1 massive bold white headline + large circular white arrow button */}
+          <div className="hv-hero-anim flex flex-wrap items-center gap-4 sm:gap-7">
+            <h1 className="font-display text-[clamp(3.2rem,9.2vw,7.4rem)] font-bold tracking-[-0.045em] leading-[0.94] text-[#f6f8f7]">
+              Avalanche Watch
+            </h1>
+            <button
+              type="button"
+              onClick={() => onNavigate('map')}
+              aria-label="Open Risk Map Command Console"
+              title="Open Risk Map"
+              className="group hv-pill-white inline-flex h-[clamp(3.4rem,6.6vw,5.6rem)] w-[clamp(3.4rem,6.6vw,5.6rem)] items-center justify-center rounded-full flex-shrink-0 cursor-pointer transition-transform duration-300 hover:scale-105"
+            >
+              <ArrowUpRight className="h-[46%] w-[46%] text-[#050608] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" strokeWidth={2.2} />
+            </button>
+          </div>
+
+          {/* Image 1 horizontal hairline divider row */}
+          <div className="hv-hero-anim flex flex-col gap-4 border-t border-white/25 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-xl text-sm sm:text-[15px] leading-relaxed text-[#cfd8d5]">
+              Real-time Himalayan avalanche forecasting, Horn 3×3 terrain analysis, signed TreeSHAP explanations, and SWE-bounded snowmelt monitoring.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('map')}
+                className="hv-pill-white inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold cursor-pointer"
+              >
+                Open Command Map
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('simulator')}
+                className="hv-pill-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                What-If Lab
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('model')}
+                className="hv-pill-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Model Card
+              </button>
             </div>
           </div>
 
-          <div className="glass-subtle rounded-2xl p-4 text-left">
-            <div className="text-[11px] font-medium uppercase tracking-wider ink-muted opacity-75">
-              OOF ROC-AUC
+          {/* Crisp minimal telemetry strip */}
+          <div className="hv-hero-anim grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/10 pt-5 sm:grid-cols-4">
+            <div>
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+                Sectors Live
+              </div>
+              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums hv-ink">
+                {villages.length || '—'}
+              </div>
+              <div className="text-[11px] hv-muted">Himalayan corridors</div>
             </div>
-            <div className="mt-1 font-mono text-2xl font-semibold ink-primary">
-              {cvAuc != null ? cvAuc.toFixed(3) : '—'}
-            </div>
-            <div className="text-[11px] ink-muted opacity-80">Season-group CV</div>
-          </div>
 
-          <div className="glass-subtle rounded-2xl p-4 text-left">
-            <div className="text-[11px] font-medium uppercase tracking-wider ink-muted opacity-75">
-              Verified Events
+            <div>
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+                EAWS 3+ Alerts
+              </div>
+              <div
+                className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums"
+                style={{ color: alertCount > 0 ? '#f59e0b' : '#22c55e' }}
+              >
+                {villages.length ? alertCount : '—'}
+              </div>
+              <div className="truncate text-[11px] hv-muted">
+                {highest ? `Peak: ${highest.name}` : 'Syncing feed'}
+              </div>
             </div>
-            <div className="mt-1 font-mono text-2xl font-semibold ink-primary">
-              {totalPos != null ? totalPos : '—'}
+
+            <div>
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+                OOF ROC-AUC
+              </div>
+              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums hv-ink">
+                {cvAuc != null ? cvAuc.toFixed(3) : '—'}
+              </div>
+              <div className="text-[11px] hv-muted">Leave-season-out CV</div>
             </div>
-            <div className="text-[11px] ink-muted opacity-80">HiAVALDB positives</div>
+
+            <div>
+              <div className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+                Verified Positives
+              </div>
+              <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums hv-ink">
+                {totalPos != null ? totalPos : '—'}
+              </div>
+              <div className="text-[11px] hv-muted">HiAVALDB events</div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* CORE CAPABILITIES GRID */}
-      <section className="space-y-4">
-        <div className="flex flex-col gap-1 px-1 sm:flex-row sm:items-end sm:justify-between">
+      {/* BELOW THE FOLD — Image 2 Matte Obsidian Operational Cards */}
+      <section className="space-y-5">
+        <div className="flex flex-col gap-2 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-widest ink-muted opacity-75">
-              Architecture
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] hv-dim">
+              Pipeline Architecture
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-normal ink-primary">
+            <h2 className="mt-1 font-display text-2xl sm:text-4xl font-semibold tracking-tight hv-ink">
               Engineered for scientific honesty
             </h2>
           </div>
-          <p className="text-xs sm:text-sm ink-muted opacity-85 max-w-md">
-            Exact SI unit parity, hard negative sampling, and physically bounded runoff — zero fabricated defaults.
+          <p className="max-w-md text-xs sm:text-sm hv-muted">
+            Zero fabricated defaults, exact SI parity from API to TreeSHAP, and physically bounded snowmelt runoff.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="outpost-reveal glass-box p-5 space-y-3 hover:-translate-y-0.5">
-              <div className="glass-subtle inline-flex h-10 w-10 items-center justify-center rounded-2xl">
+          {CAPABILITIES.map(({ icon: Icon, title, desc }) => (
+            <div key={title} className="hv-reveal hv-card hv-card-hover p-5 space-y-3">
+              <div className="hv-subtle inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#2dd4bf]">
                 <Icon className="w-5 h-5" />
               </div>
-              <h3 className="font-display text-lg font-medium ink-primary">{title}</h3>
-              <p className="text-xs sm:text-[13px] leading-relaxed ink-muted opacity-85">{desc}</p>
+              <h3 className="font-display text-lg font-semibold hv-ink">{title}</h3>
+              <p className="text-xs leading-relaxed hv-muted">{desc}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* LIVE CORRIDOR SNAPSHOT */}
+      {/* LIVE CORRIDOR SNAPSHOT with Image 2 thin ring gauges */}
       {villages.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-end justify-between px-1">
+        <section className="space-y-5">
+          <div className="flex items-end justify-between border-b border-white/[0.08] pb-4">
             <div>
-              <p className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-widest ink-muted opacity-75">
-                <Activity className="w-3.5 h-3.5" /> Live Telemetry
+              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] hv-dim">
+                <Activity className="w-3 h-3 text-[#22c55e]" /> Live Telemetry
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-normal ink-primary">
+              <h2 className="mt-1 font-display text-2xl sm:text-3xl font-semibold tracking-tight hv-ink">
                 Current corridor conditions
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('matrix')}
-              className="inline-flex items-center gap-1 text-xs sm:text-sm font-medium ink-primary hover:opacity-75 cursor-pointer"
+              className="hv-pill-dark inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium cursor-pointer"
             >
-              All sectors <ArrowRight className="w-3.5 h-3.5" />
+              All {villages.length} sectors <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
             {villages.slice(0, 5).map((v) => {
-              const meta = getEawsMeta(v.avalancheRisk?.eawsLevel ?? 1);
+              const lvl = v.avalancheRisk?.eawsLevel ?? 1;
+              const score = Number(v.avalancheRisk?.score ?? 0);
+              const meta = getEawsMeta(lvl);
               return (
                 <button
                   key={v.id}
@@ -249,31 +298,34 @@ export default function LandingPage({
                     onSelectSector(v.id);
                     onNavigate('map');
                   }}
-                  className="outpost-reveal glass-box p-4 text-left space-y-3 cursor-pointer hover:-translate-y-0.5"
+                  className="hv-reveal hv-card hv-card-hover p-4 text-left space-y-3 cursor-pointer"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="truncate font-display text-base font-medium ink-primary">
+                      <div className="truncate font-display text-[15px] font-semibold hv-ink">
                         {v.name}
                       </div>
-                      <div className="truncate text-[11px] ink-muted opacity-80">{v.region}</div>
+                      <div className="truncate text-[11px] hv-dim">{v.region}</div>
+                    </div>
+                    <MiniRing value={score} color={meta.color} />
+                  </div>
+                  <div className="flex items-baseline justify-between border-t border-white/[0.06] pt-2.5 font-mono">
+                    <div>
+                      <span className="text-lg font-semibold tabular-nums hv-ink">
+                        {score.toFixed(0)}
+                      </span>
+                      <span className="text-[11px] hv-dim"> /100</span>
                     </div>
                     <span
-                      className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold text-white"
-                      style={{ backgroundColor: meta.color }}
+                      className="text-[10px] font-semibold uppercase tracking-wide"
+                      style={{ color: meta.color }}
                     >
-                      {meta.level}
+                      L{meta.level} {meta.label}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
-                    <div className="glass-subtle rounded-xl px-2.5 py-1.5">
-                      <span className="block font-sans text-[10px] ink-muted opacity-75">Index</span>
-                      <b>{Number(v.avalancheRisk?.score ?? 0).toFixed(1)}</b>
-                    </div>
-                    <div className="glass-subtle rounded-xl px-2.5 py-1.5">
-                      <span className="block font-sans text-[10px] ink-muted opacity-75">Pack</span>
-                      <b>{v.weather?.snow_depth_cm ?? 0} cm</b>
-                    </div>
+                  <div className="flex items-center justify-between text-[10px] font-mono hv-muted">
+                    <span>Pack {v.weather?.snow_depth_cm ?? 0} cm</span>
+                    <span>{v.slopeAngle}°</span>
                   </div>
                 </button>
               );
@@ -283,39 +335,39 @@ export default function LandingPage({
       )}
 
       {/* EAWS 5-LEVEL SCALE */}
-      <section className="outpost-reveal glass-box p-6 sm:p-8 space-y-5">
+      <section className="hv-reveal hv-panel p-6 sm:p-7 space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-widest ink-muted opacity-75">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] hv-dim">
               Standardized Scale
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-normal ink-primary">
+            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight hv-ink">
               EAWS 5-Level Danger Ratings
             </h2>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('safety')}
-            className="glass-subtle inline-flex items-center gap-2 self-start rounded-full px-4 py-2 text-xs font-medium cursor-pointer hover:scale-[1.02] sm:self-auto"
+            className="hv-pill-dark inline-flex items-center gap-2 self-start rounded-full px-4 py-2 text-xs font-medium cursor-pointer sm:self-auto"
           >
             <BookOpen className="w-3.5 h-3.5" />
-            Field Safety & Helplines
+            Field Safety &amp; Helplines
           </button>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {EAWS_SCALE.map((t) => (
-            <div key={t.level} className="glass-subtle rounded-2xl p-4 space-y-2">
+            <div key={t.level} className="hv-card p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <span
-                  className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold text-white"
-                  style={{ backgroundColor: t.color }}
+                  className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold text-white"
+                  style={{ backgroundColor: t.color, boxShadow: `0 0 12px ${t.color}66` }}
                 >
                   {t.level}
                 </span>
-                <span className="font-display text-base font-medium ink-primary">{t.label}</span>
+                <span className="font-display text-sm font-semibold hv-ink">{t.label}</span>
               </div>
-              <p className="text-xs leading-relaxed ink-muted opacity-85">{t.brief}</p>
+              <p className="text-[11px] leading-relaxed hv-muted">{t.brief}</p>
             </div>
           ))}
         </div>

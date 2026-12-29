@@ -3,6 +3,7 @@ import Header from './components/Header';
 import { NAV_ITEMS } from './components/navItems';
 import ShaderBackground from './components/ShaderBackground';
 import LandingPage from './components/LandingPage';
+import CommandOverview from './components/CommandOverview';
 import VillageMap from './components/VillageMap';
 import DangerBulletin from './components/DangerBulletin';
 import WeatherTerrainCards from './components/WeatherTerrainCards';
@@ -21,13 +22,6 @@ import {
 import { Mountain, Loader2, ServerOff } from 'lucide-react';
 
 export default function App() {
-  const [isDark, setIsDark] = useState(() => {
-    try {
-      return localStorage.getItem('himvigil-theme') === 'dark';
-    } catch {
-      return false;
-    }
-  });
   const [villages, setVillages] = useState([]);
   const [selectedVillageId, setSelectedVillageId] = useState(null);
   const [selectedDetail, setSelectedDetail] = useState(null);
@@ -39,18 +33,14 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [slideDir, setSlideDir] = useState('right');
   const prevIdxRef = useRef(0);
+  const bulletinRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Sync dark mode class on <html>
+  // Enforce dark obsidian theme on <html>
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-    try {
-      localStorage.setItem('himvigil-theme', isDark ? 'dark' : 'light');
-    } catch {
-      // ignore
-    }
-  }, [isDark]);
+    document.documentElement.classList.add('dark');
+  }, []);
 
   const navigateTab = useCallback((nextTab) => {
     const nextIdx = Math.max(0, NAV_ITEMS.findIndex((n) => n.id === nextTab));
@@ -139,7 +129,8 @@ export default function App() {
 
   return (
     <div className="relative flex min-h-dvh flex-col">
-      <ShaderBackground isDark={isDark} />
+      {/* Live-animated grainy obsidian ambient-orb WebGL shader (strictly non-interactive) */}
+      <ShaderBackground mode={activeTab === 'home' ? 'hero' : 'dashboard'} />
 
       <Header
         activeTab={activeTab}
@@ -159,11 +150,15 @@ export default function App() {
         modelStatus={modelStatus}
         isRefreshing={isRefreshing}
         onRefresh={handleRefresh}
-        isDark={isDark}
-        onToggleTheme={() => setIsDark((d) => !d)}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 overflow-x-clip px-4 pb-24 pt-7 sm:px-6 lg:px-8 lg:pb-10 lg:pt-9">
+      <main
+        className={`mx-auto w-full flex-1 overflow-x-clip px-4 sm:px-6 lg:px-8 ${
+          activeTab === 'home'
+            ? 'max-w-[1440px] pb-16 pt-2'
+            : 'max-w-[1480px] pb-24 pt-5 lg:pb-10 lg:pt-6'
+        }`}
+      >
         <div
           key={activeTab}
           className={slideDir === 'right' ? 'animate-slide-right' : 'animate-slide-left'}
@@ -180,22 +175,36 @@ export default function App() {
               }}
             />
           ) : loading ? (
-            <div className="glass-box flex flex-col items-center justify-center gap-3 py-24">
-              <Loader2 className="w-7 h-7 animate-spin ink-primary" />
-              <p className="text-sm font-medium ink-muted">Connecting to HimVigil telemetry & ML service…</p>
+            <div className="hv-panel flex flex-col items-center justify-center gap-3 py-24">
+              <Loader2 className="w-7 h-7 animate-spin text-[#2dd4bf]" />
+              <p className="text-sm font-medium hv-muted">
+                Connecting to HimVigil telemetry &amp; ML service…
+              </p>
             </div>
           ) : !apiOnline && activeTab !== 'simulator' && activeTab !== 'safety' ? (
-            <div className="glass-box mx-auto my-12 max-w-xl p-8 text-center space-y-3">
-              <ServerOff className="w-8 h-8 mx-auto ink-muted" />
-              <h2 className="font-display text-xl font-medium ink-primary">API Service Unreachable</h2>
-              <p className="text-xs leading-relaxed ink-muted">
-                Could not reach the backend API. Run <code className="font-mono px-1.5 py-0.5 rounded bg-black/10">npm run dev:all</code> locally, or explore <b>What-If</b> / <b>Safety</b> offline.
+            <div className="hv-panel mx-auto my-12 max-w-xl p-8 text-center space-y-3">
+              <ServerOff className="w-8 h-8 mx-auto hv-muted" />
+              <h2 className="font-display text-xl font-semibold hv-ink">API Service Unreachable</h2>
+              <p className="text-xs leading-relaxed hv-muted">
+                Could not reach the backend API. Run{' '}
+                <code className="font-mono px-1.5 py-0.5 rounded bg-white/10 text-[#f4f7f6]">
+                  npm run dev:all
+                </code>{' '}
+                locally, or explore <b>What-If</b> / <b>Safety</b> offline.
               </p>
               <div className="flex justify-center gap-2 pt-2">
-                <button type="button" onClick={handleRefresh} className="btn-accent rounded-full px-5 py-2 text-xs font-medium cursor-pointer">
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  className="hv-pill-white rounded-full px-5 py-2 text-xs font-semibold cursor-pointer"
+                >
                   Retry
                 </button>
-                <button type="button" onClick={() => navigateTab('simulator')} className="glass-subtle rounded-full px-5 py-2 text-xs font-medium cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => navigateTab('simulator')}
+                  className="hv-pill-dark rounded-full px-5 py-2 text-xs font-medium cursor-pointer"
+                >
                   Open What-If
                 </button>
               </div>
@@ -205,33 +214,53 @@ export default function App() {
               {activeTab === 'map' && (
                 <>
                   {isEvaluatingCustom && (
-                    <div className="glass-pill flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-medium">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Computing Horn 3×3 DEM slope/aspect, 7-day rolling Open-Meteo history & live inference…</span>
+                    <div className="hv-panel flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs font-medium hv-ink">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#2dd4bf]" />
+                      <span>
+                        Computing Horn 3×3 DEM slope/aspect, 7-day rolling Open-Meteo history &amp; live inference…
+                      </span>
                     </div>
                   )}
 
-                  <VillageMap
+                  {/* Image 2 Splunk 3-Column Command Center + Bottom 360 Dot Grid & 4 Top-Glow Status Cards */}
+                  <CommandOverview
                     villages={villages}
-                    selectedVillageId={selectedVillageId}
-                    customLocation={customLocation}
-                    onSelect={(id) => {
+                    activeSector={activeSector}
+                    onSelectSector={(id) => {
                       setCustomLocation(null);
                       setSelectedVillageId(id);
                     }}
-                    onSelectCustom={(custom) => {
-                      setCustomLocation(custom);
-                      setIsEvaluatingCustom(false);
+                    onNavigate={navigateTab}
+                    onScrollToBulletin={() => {
+                      bulletinRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }}
-                    onClearCustom={() => {
-                      setCustomLocation(null);
-                      setIsEvaluatingCustom(false);
-                    }}
-                    onEvaluatingCustom={(flag) => setIsEvaluatingCustom(Boolean(flag))}
+                    mapSlot={
+                      <VillageMap
+                        villages={villages}
+                        selectedVillageId={selectedVillageId}
+                        customLocation={customLocation}
+                        onSelect={(id) => {
+                          setCustomLocation(null);
+                          setSelectedVillageId(id);
+                        }}
+                        onSelectCustom={(custom) => {
+                          setCustomLocation(custom);
+                          setIsEvaluatingCustom(false);
+                        }}
+                        onClearCustom={() => {
+                          setCustomLocation(null);
+                          setIsEvaluatingCustom(false);
+                        }}
+                        onEvaluatingCustom={(flag) => setIsEvaluatingCustom(Boolean(flag))}
+                      />
+                    }
                   />
 
                   {activeSector && (
-                    <section className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+                    <section
+                      ref={bulletinRef}
+                      className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch scroll-mt-20"
+                    >
                       <div className="lg:col-span-7 flex flex-col gap-5">
                         <DangerBulletin village={activeSector} />
                         <WeatherTerrainCards village={activeSector} />
@@ -277,14 +306,13 @@ export default function App() {
         </div>
       </main>
 
-      {/* Glass footer matching OUTPOST-HACKATHON */}
-      <footer className="mx-auto w-full max-w-7xl px-4 pb-24 sm:px-6 lg:px-8 lg:pb-8">
-        <div className="glass-subtle flex flex-col items-center justify-between gap-2 rounded-2xl px-5 py-3.5 text-xs ink-muted sm:flex-row">
-          <div className="flex items-center gap-2 font-display text-sm font-medium ink-primary">
-            <Mountain className="w-4 h-4" />
+      <footer className="mx-auto w-full max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8 lg:pb-8">
+        <div className="flex flex-col items-center justify-between gap-2 border-t border-white/[0.08] pt-4 text-xs hv-dim sm:flex-row">
+          <div className="flex items-center gap-2 font-display text-sm font-semibold hv-ink">
+            <Mountain className="w-4 h-4 text-[#22c55e]" />
             HimVigil v2.0
           </div>
-          <p className="text-center text-[11px] sm:text-right opacity-85">
+          <p className="text-center text-[11px] sm:text-right">
             Prototype decision-support index · Open-Meteo (ERA5-Land / Copernicus DEM GLO-90) &amp; HiAVALDB · Not an official DGRE/NDMA/SLF warning.
           </p>
         </div>

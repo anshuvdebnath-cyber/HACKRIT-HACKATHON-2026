@@ -29,9 +29,11 @@ export default function ShapExplainabilityChart({
       {
         label: isRealShap ? 'SHAP Log-Odds Impact' : 'Physics Contribution',
         data: topDrivers.map((d) => Number(d.shap ?? d.importance ?? 0)),
-        backgroundColor: topDrivers.map((d) => (Number(d.shap ?? 0) >= 0 ? '#dc2626' : '#0284c7')),
-        borderRadius: 6,
-        barThickness: 14,
+        backgroundColor: topDrivers.map((d) =>
+          Number(d.shap ?? 0) >= 0 ? 'rgba(239, 68, 68, 0.85)' : 'rgba(45, 212, 191, 0.82)'
+        ),
+        borderRadius: 5,
+        barThickness: 13,
       },
     ],
   };
@@ -44,11 +46,15 @@ export default function ShapExplainabilityChart({
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(10, 22, 40, 0.94)',
-        titleFont: { family: '"DM Sans"', size: 12, weight: '600' },
+        backgroundColor: 'rgba(8, 12, 11, 0.96)',
+        borderColor: 'rgba(255,255,255,0.14)',
+        borderWidth: 1,
+        titleColor: '#f4f7f6',
+        bodyColor: '#cfd8d5',
+        titleFont: { family: 'Inter', size: 12, weight: '600' },
         bodyFont: { family: '"JetBrains Mono"', size: 11 },
         padding: 10,
-        cornerRadius: 8,
+        cornerRadius: 10,
         callbacks: {
           label: (ctx) => {
             const d = topDrivers[ctx.dataIndex];
@@ -64,53 +70,58 @@ export default function ShapExplainabilityChart({
         min: hasNegative ? -bound : 0,
         max: bound,
         grid: {
-          color: (ctx) => (ctx.tick?.value === 0 ? 'rgba(100,116,139,0.65)' : 'rgba(100,116,139,0.16)'),
+          color: (ctx) =>
+            ctx.tick?.value === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.06)',
           lineWidth: (ctx) => (ctx.tick?.value === 0 ? 1.5 : 1),
         },
-        ticks: { font: { family: '"JetBrains Mono"', size: 10 }, color: '#475569' },
+        ticks: { font: { family: '"JetBrains Mono"', size: 10 }, color: '#7a8783' },
         title: {
           display: true,
-          text: isRealShap ? '← lowers risk   |   SHAP log-odds   |   raises risk →' : 'Relative hazard contribution',
-          font: { family: '"DM Sans"', size: 10, weight: '500' },
-          color: '#64748b',
+          text: isRealShap
+            ? '← lowers risk   |   SHAP log-odds   |   raises risk →'
+            : 'Relative hazard contribution',
+          font: { family: 'Inter', size: 10, weight: '500' },
+          color: '#7a8783',
         },
       },
       y: {
         grid: { display: false },
-        ticks: { font: { family: '"DM Sans"', size: 11, weight: '500' }, color: '#334155' },
+        ticks: { font: { family: 'Inter', size: 11, weight: '500' }, color: '#c8d2cf' },
       },
     },
   };
 
   return (
-    <div className="glass-box p-5 flex flex-col gap-4 h-full">
-      <div className="pb-3 border-b border-current/10 flex items-start justify-between gap-2">
+    <div className="hv-panel p-5 flex flex-col gap-4 h-full">
+      <div className="pb-3 border-b border-white/[0.08] flex items-start justify-between gap-2">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest ink-muted opacity-75">
-            <Brain className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+            <Brain className="w-3.5 h-3.5 text-[#2dd4bf]" />
             {isRealShap ? 'Signed TreeSHAP' : 'Physics Attribution'}
           </span>
-          <h3 className="font-display text-xl font-medium ink-primary mt-0.5">
+          <h3 className="font-display text-lg sm:text-xl font-semibold hv-ink mt-0.5">
             Feature Drivers
           </h3>
-          <p className="text-xs ink-muted opacity-80">
-            {isRealShap ? `Exact pred_contribs values for ${sectorName}` : `Baseline physics estimate for ${sectorName}`}
+          <p className="text-xs hv-muted">
+            {isRealShap
+              ? `Exact pred_contribs values for ${sectorName}`
+              : `Baseline physics estimate for ${sectorName}`}
           </p>
         </div>
         {isRealShap && (
-          <span className="glass-subtle rounded-full px-2.5 py-0.5 text-[10px] font-mono">
+          <span className="hv-subtle rounded-full px-2.5 py-0.5 text-[10px] font-mono hv-muted">
             base {Number(baseValue).toFixed(2)}
           </span>
         )}
       </div>
 
       {topDrivers.length === 0 ? (
-        <div className="glass-subtle flex-1 min-h-[240px] rounded-2xl flex items-center justify-center p-6 text-center text-xs ink-muted">
+        <div className="hv-card flex-1 min-h-[240px] rounded-2xl flex items-center justify-center p-6 text-center text-xs hv-muted">
           No active hazard drivers (flat terrain, marine surface, warm snow-free climate, or bare ground).
         </div>
       ) : (
         <>
-          <div className="rounded-2xl bg-white/75 p-3.5 h-[270px] border border-white/60">
+          <div className="rounded-2xl border border-white/[0.07] bg-[#070a09]/80 p-3.5 h-[270px]">
             <Bar data={data} options={options} />
           </div>
 
@@ -118,21 +129,27 @@ export default function ShapExplainabilityChart({
             {topDrivers.slice(0, 4).map((d) => {
               const inc = Number(d.shap ?? 0) >= 0;
               return (
-                <div key={d.feature} className="glass-subtle rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2">
+                <div
+                  key={d.feature}
+                  className="hv-card rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2"
+                >
                   <div className="flex items-center gap-1.5 min-w-0">
                     {inc ? (
-                      <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#dc2626' }} />
+                      <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0 text-[#ef4444]" />
                     ) : (
-                      <ArrowDownRight className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#0284c7' }} />
+                      <ArrowDownRight className="w-3.5 h-3.5 flex-shrink-0 text-[#2dd4bf]" />
                     )}
-                    <span className="font-medium ink-primary truncate">{d.name}</span>
+                    <span className="font-medium hv-ink truncate">{d.name}</span>
                     {d.value != null && (
-                      <span className="font-mono text-[11px] ink-muted opacity-75 flex-shrink-0">
+                      <span className="font-mono text-[11px] hv-dim flex-shrink-0">
                         {d.value} {d.unit}
                       </span>
                     )}
                   </div>
-                  <span className="font-mono font-semibold tabular-nums flex-shrink-0" style={{ color: inc ? '#dc2626' : '#0284c7' }}>
+                  <span
+                    className="font-mono font-semibold tabular-nums flex-shrink-0"
+                    style={{ color: inc ? '#f87171' : '#2dd4bf' }}
+                  >
                     {inc ? '+' : ''}
                     {Number(d.shap ?? 0).toFixed(3)}
                   </span>
@@ -143,9 +160,9 @@ export default function ShapExplainabilityChart({
         </>
       )}
 
-      <p className="text-[11px] ink-muted opacity-75 mt-auto leading-relaxed">
+      <p className="text-[11px] hv-dim mt-auto leading-relaxed">
         {isRealShap
-          ? 'Unmodified XGBoost v2 TreeSHAP log-odds. Red raises release probability; blue stabilizes.'
+          ? 'Unmodified XGBoost v2 TreeSHAP log-odds. Red raises release probability; teal stabilizes.'
           : 'Physics fallback breakdown shown when the Python ML service is disconnected.'}
       </p>
     </div>

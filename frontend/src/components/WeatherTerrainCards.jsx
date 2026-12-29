@@ -13,16 +13,16 @@ import {
 
 function TelemetryCard({ icon: Icon, label, value, unit, sub }) {
   return (
-    <div className="glass-subtle rounded-2xl p-3.5 flex flex-col justify-between gap-1.5">
-      <div className="flex items-center justify-between gap-1 ink-muted opacity-80">
+    <div className="hv-card rounded-2xl p-3.5 flex flex-col justify-between gap-1.5">
+      <div className="flex items-center justify-between gap-1 hv-dim">
         <span className="text-[11px] font-medium truncate">{label}</span>
-        <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+        <Icon className="w-3.5 h-3.5 flex-shrink-0 text-[#2dd4bf]" />
       </div>
-      <div className="text-lg font-mono font-semibold tabular-nums ink-primary leading-tight">
+      <div className="text-lg font-mono font-semibold tabular-nums hv-ink leading-tight">
         {value}
-        {unit && <span className="text-[11px] font-normal font-sans ink-muted opacity-75 ml-1">{unit}</span>}
+        {unit && <span className="text-[11px] font-normal font-sans hv-dim ml-1">{unit}</span>}
       </div>
-      <div className="text-[10px] font-mono ink-muted opacity-75 pt-1 border-t border-current/10 truncate">
+      <div className="text-[10px] font-mono hv-dim pt-1.5 border-t border-white/[0.06] truncate">
         {sub}
       </div>
     </div>
@@ -45,18 +45,21 @@ export default function WeatherTerrainCards({ village }) {
   const isCriticalSlope = village.slopeAngle >= 28 && village.slopeAngle <= 45;
 
   return (
-    <div className="glass-box p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-current/10">
+    <div className="hv-panel p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
         <div>
-          <span className="text-[11px] font-medium uppercase tracking-widest ink-muted opacity-75">
-            Live Telemetry & Terrain
+          <span className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+            Live Telemetry &amp; Terrain
           </span>
-          <h3 className="font-display text-xl font-medium ink-primary mt-0.5">
+          <h3 className="font-display text-lg sm:text-xl font-semibold hv-ink mt-0.5">
             Meteorological (SI) &amp; DEM Geometry
           </h3>
         </div>
-        <span className="glass-subtle rounded-full px-3 py-1 text-[11px] font-mono inline-flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: isLive ? '#16a34a' : '#d97706' }} />
+        <span className="hv-subtle rounded-full px-3 py-1 text-[10px] font-mono inline-flex items-center gap-1.5 hv-muted">
+          <span
+            className="w-1.5 h-1.5 rounded-full"
+            style={{ backgroundColor: isLive ? '#22c55e' : '#f59e0b' }}
+          />
           {w.source || 'unavailable'}
           {w.temperature_corrected ? ' · lapse-adj' : ''}
         </span>
@@ -108,18 +111,18 @@ export default function WeatherTerrainCards({ village }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <div className="glass-subtle rounded-2xl p-3 flex items-start gap-2.5">
-          <div className="glass-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0">
+        <div className="hv-card rounded-2xl p-3 flex items-start gap-2.5">
+          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#2dd4bf]">
             <Mountain className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] uppercase font-medium tracking-wider ink-muted opacity-75">
+            <div className="text-[10px] font-mono uppercase tracking-wider hv-dim">
               Incline Gradient
             </div>
-            <div className="text-sm font-mono font-semibold ink-primary">
+            <div className="text-sm font-mono font-semibold hv-ink">
               {village.slopeAngle ?? '—'}° Slope
             </div>
-            <div className="text-[11px] ink-muted opacity-80 truncate">
+            <div className="text-[11px] hv-muted truncate">
               {isCriticalSlope
                 ? 'Prime slab band (28°–45°)'
                 : village.slopeAngle > 45
@@ -129,35 +132,35 @@ export default function WeatherTerrainCards({ village }) {
           </div>
         </div>
 
-        <div className="glass-subtle rounded-2xl p-3 flex items-start gap-2.5">
-          <div className="glass-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0">
+        <div className="hv-card rounded-2xl p-3 flex items-start gap-2.5">
+          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#2dd4bf]">
             <Compass className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] uppercase font-medium tracking-wider ink-muted opacity-75">
+            <div className="text-[10px] font-mono uppercase tracking-wider hv-dim">
               Elevation &amp; Aspect
             </div>
-            <div className="text-sm font-mono font-semibold ink-primary">
+            <div className="text-sm font-mono font-semibold hv-ink">
               {village.elevation ?? '—'}m · {village.aspect || '—'}
             </div>
-            <div className="text-[11px] ink-muted opacity-80 truncate">{leeLabel}</div>
+            <div className="text-[11px] hv-muted truncate">{leeLabel}</div>
           </div>
         </div>
 
-        <div className="glass-subtle rounded-2xl p-3 flex items-start gap-2.5">
-          <div className="glass-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0">
+        <div className="hv-card rounded-2xl p-3 flex items-start gap-2.5">
+          <div className="hv-subtle w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#2dd4bf]">
             <ShieldAlert className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] uppercase font-medium tracking-wider ink-muted opacity-75">
+            <div className="text-[10px] font-mono uppercase tracking-wider hv-dim">
               {village.isCustom ? 'DEM Source' : 'Verified HiAVALDB'}
             </div>
-            <div className="text-sm font-mono font-semibold ink-primary truncate">
+            <div className="text-sm font-mono font-semibold hv-ink truncate">
               {village.isCustom
                 ? `${village.demTile || 'GLO-90'}${village.reliefDelta != null ? ` · Δ${village.reliefDelta}m` : ''}`
                 : `${village.hiAvalEvents50km ?? 0} ≤ 50 km`}
             </div>
-            <div className="text-[11px] ink-muted opacity-80 truncate">
+            <div className="text-[11px] hv-muted truncate">
               {village.isCustom
                 ? village.demGridSource || 'Copernicus DEM GLO-90'
                 : `${village.hiAvalEvents10km ?? 0} ≤10km · ${village.hiAvalEvents25km ?? 0} ≤25km`}

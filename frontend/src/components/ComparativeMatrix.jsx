@@ -19,7 +19,10 @@ export default function ComparativeMatrix({ villages = [], onSelectVillage, onSw
   const filtered = villages.filter((v) => {
     const q = searchTerm.trim().toLowerCase();
     return (
-      (!q || v.name.toLowerCase().includes(q) || v.region.toLowerCase().includes(q) || (v.district || '').toLowerCase().includes(q)) &&
+      (!q ||
+        v.name.toLowerCase().includes(q) ||
+        v.region.toLowerCase().includes(q) ||
+        (v.district || '').toLowerCase().includes(q)) &&
       matchesFilter(v)
     );
   });
@@ -41,7 +44,10 @@ export default function ComparativeMatrix({ villages = [], onSelectVillage, onSw
 
   const toggleSort = (key) => {
     if (sortBy === key) setSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'));
-    else { setSortBy(key); setSortOrder('desc'); }
+    else {
+      setSortBy(key);
+      setSortOrder('desc');
+    }
   };
 
   const FILTERS = [
@@ -52,39 +58,39 @@ export default function ComparativeMatrix({ villages = [], onSelectVillage, onSw
   ];
 
   return (
-    <div className="glass-box p-6 space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-current/10">
+    <div className="hv-panel p-6 space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-white/[0.08]">
         <div>
-          <span className="text-[11px] font-medium uppercase tracking-widest ink-muted opacity-75">
+          <span className="text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
             Multi-Sector Matrix
           </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-normal ink-primary mt-0.5">
+          <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink mt-0.5">
             Himalayan Regional Risk Overview
           </h2>
-          <p className="text-xs ink-muted opacity-80">
+          <p className="text-xs hv-muted">
             Filters reflect live EAWS ratings. Static DGRE historical zones are listed separately.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ink-muted opacity-70" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 hv-dim" />
             <input
               type="text"
               placeholder="Search sector..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="glass-input rounded-full pl-9 pr-4 py-1.5 text-xs w-48"
+              className="hv-input rounded-full pl-9 pr-4 py-1.5 text-xs w-48"
             />
           </div>
-          <div className="glass-subtle rounded-full p-1 flex flex-wrap gap-1">
+          <div className="hv-subtle rounded-full p-1 flex flex-wrap gap-1">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setFilterTier(f.id)}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer inline-flex items-center gap-1.5 ${
-                  filterTier === f.id ? 'btn-accent' : 'ink-muted hover:ink-primary'
+                  filterTier === f.id ? 'hv-pill-white font-semibold' : 'hv-muted hover:text-[#f4f7f6]'
                 }`}
               >
                 <span>{f.label}</span>
@@ -95,79 +101,91 @@ export default function ComparativeMatrix({ villages = [], onSelectVillage, onSw
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl glass-subtle">
+      <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#080c0b]/75">
         <table className="w-full text-left text-xs">
-          <thead className="text-[10px] uppercase tracking-wider font-semibold ink-muted border-b border-current/10">
+          <thead className="text-[10px] font-mono uppercase tracking-wider font-semibold hv-dim border-b border-white/[0.08]">
             <tr>
               <th className="py-3 px-4">Sector</th>
               <th className="py-3 px-3">Hist. Zone</th>
-              <th className="py-3 px-3 cursor-pointer" onClick={() => toggleSort('score')}>
+              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('score')}>
                 <span className="inline-flex items-center gap-1">Live EAWS <ArrowUpDown className="w-3 h-3" /></span>
               </th>
-              <th className="py-3 px-3 cursor-pointer" onClick={() => toggleSort('prob')}>
+              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('prob')}>
                 <span className="inline-flex items-center gap-1">Prob. <ArrowUpDown className="w-3 h-3" /></span>
               </th>
-              <th className="py-3 px-3 cursor-pointer" onClick={() => toggleSort('snowpack')}>
+              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('snowpack')}>
                 <span className="inline-flex items-center gap-1">Snowpack <ArrowUpDown className="w-3 h-3" /></span>
               </th>
-              <th className="py-3 px-3 cursor-pointer" onClick={() => toggleSort('snow72')}>
+              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('snow72')}>
                 <span className="inline-flex items-center gap-1">72h Snow <ArrowUpDown className="w-3 h-3" /></span>
               </th>
-              <th className="py-3 px-3 cursor-pointer" onClick={() => toggleSort('slope')}>
+              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('slope')}>
                 <span className="inline-flex items-center gap-1">Slope <ArrowUpDown className="w-3 h-3" /></span>
               </th>
-              <th className="py-3 px-3 cursor-pointer" onClick={() => toggleSort('elev')}>
+              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('elev')}>
                 <span className="inline-flex items-center gap-1">Elev <ArrowUpDown className="w-3 h-3" /></span>
               </th>
-              <th className="py-3 px-3 cursor-pointer" onClick={() => toggleSort('flood')}>
+              <th className="py-3 px-3 cursor-pointer hover:text-[#f4f7f6]" onClick={() => toggleSort('flood')}>
                 <span className="inline-flex items-center gap-1">Flood <ArrowUpDown className="w-3 h-3" /></span>
               </th>
               <th className="py-3 px-3">Top Driver</th>
               <th className="py-3 px-4 text-right">Focus</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-current/10">
+          <tbody className="divide-y divide-white/[0.06]">
             {sorted.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-8 text-center ink-muted">No sectors match this live filter.</td>
+                <td colSpan={11} className="py-8 text-center hv-muted">
+                  No sectors match this live filter.
+                </td>
               </tr>
             ) : (
               sorted.map((v) => {
                 const meta = getEawsMeta(v.avalancheRisk?.eawsLevel ?? 1);
                 return (
-                  <tr key={v.id} className="hover:bg-white/10 transition-colors">
+                  <tr key={v.id} className="hover:bg-white/[0.035] transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-display text-sm font-medium ink-primary">{v.name}</div>
-                      <div className="text-[11px] ink-muted opacity-75">{v.region} · {v.district}</div>
+                      <div className="font-display text-sm font-semibold hv-ink">{v.name}</div>
+                      <div className="text-[11px] hv-dim">{v.region} · {v.district}</div>
                     </td>
                     <td className="py-3 px-3">
-                      <span className="glass-subtle rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
+                      <span className="hv-subtle rounded-full px-2 py-0.5 text-[10px] font-mono hv-muted whitespace-nowrap">
                         {v.dgreZone?.replace('DGRE ', '') || '—'}
                       </span>
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full text-[10px] font-mono font-bold text-white flex items-center justify-center" style={{ backgroundColor: meta.color }}>
+                        <span
+                          className="w-5 h-5 rounded-full text-[10px] font-mono font-bold text-white flex items-center justify-center"
+                          style={{ backgroundColor: meta.color, boxShadow: `0 0 8px ${meta.color}66` }}
+                        >
                           {meta.level}
                         </span>
                         <span className="font-mono font-semibold" style={{ color: meta.color }}>
                           {Number(v.avalancheRisk?.score ?? 0).toFixed(1)}
                         </span>
-                        <span className="text-[11px] ink-muted">{meta.label}</span>
+                        <span className="text-[11px] hv-muted">{meta.label}</span>
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-mono">{Math.round((v.avalancheRisk?.calibratedProbability ?? 0) * 100)}%</td>
-                    <td className="py-3 px-3 font-mono">{v.weather?.snow_depth_cm ?? 0} cm</td>
-                    <td className="py-3 px-3 font-mono">{v.weather?.snowfall_72h_cm ?? 0} cm</td>
-                    <td className="py-3 px-3 font-mono font-semibold">{v.slopeAngle}°</td>
-                    <td className="py-3 px-3 font-mono">{v.elevation}m</td>
-                    <td className="py-3 px-3 font-mono">{Number(v.floodRisk?.score ?? 0).toFixed(0)}</td>
-                    <td className="py-3 px-3 ink-muted opacity-85 max-w-[150px] truncate">{v.shapDrivers?.[0]?.name || 'No active snowpack'}</td>
+                    <td className="py-3 px-3 font-mono hv-ink">
+                      {Math.round((v.avalancheRisk?.calibratedProbability ?? 0) * 100)}%
+                    </td>
+                    <td className="py-3 px-3 font-mono hv-ink">{v.weather?.snow_depth_cm ?? 0} cm</td>
+                    <td className="py-3 px-3 font-mono hv-ink">{v.weather?.snowfall_72h_cm ?? 0} cm</td>
+                    <td className="py-3 px-3 font-mono font-semibold hv-ink">{v.slopeAngle}°</td>
+                    <td className="py-3 px-3 font-mono hv-muted">{v.elevation}m</td>
+                    <td className="py-3 px-3 font-mono hv-muted">{Number(v.floodRisk?.score ?? 0).toFixed(0)}</td>
+                    <td className="py-3 px-3 hv-muted max-w-[160px] truncate">
+                      {v.shapDrivers?.[0]?.name || 'No active snowpack'}
+                    </td>
                     <td className="py-3 px-4 text-right">
                       <button
                         type="button"
-                        onClick={() => { onSelectVillage(v.id); onSwitchToMap(); }}
-                        className="btn-accent inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium cursor-pointer"
+                        onClick={() => {
+                          onSelectVillage(v.id);
+                          onSwitchToMap();
+                        }}
+                        className="hv-pill-white inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer"
                       >
                         Focus <ArrowRight className="w-3 h-3" />
                       </button>

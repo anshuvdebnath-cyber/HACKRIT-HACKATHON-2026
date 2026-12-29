@@ -15,10 +15,10 @@ const PRESETS = [
 
 function SliderRow({ label, value, display, min, max, step = 1, onChange, hint }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <div className="flex justify-between items-center text-xs">
-        <span className="font-medium ink-primary">{label}</span>
-        <span className="glass-subtle rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums">
+        <span className="font-medium hv-ink">{label}</span>
+        <span className="hv-subtle rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#2dd4bf]">
           {display}
         </span>
       </div>
@@ -29,9 +29,9 @@ function SliderRow({ label, value, display, min, max, step = 1, onChange, hint }
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full glass-slider cursor-pointer"
+        className="w-full hv-slider cursor-pointer"
       />
-      {hint && <div className="text-[10px] ink-muted opacity-70">{hint}</div>}
+      {hint && <div className="text-[10px] hv-dim">{hint}</div>}
     </div>
   );
 }
@@ -79,13 +79,24 @@ export default function ScenarioSimulator({ baseVillage }) {
         temp_min_c: params.temp_mean_c - 3.5,
         wind_72h_max_ms: Math.max(params.wind_max_ms, params.wind_max_ms * 1.1),
       });
-      if (active) { setApiResult(res); setSyncing(false); }
+      if (active) {
+        setApiResult(res);
+        setSyncing(false);
+      }
     }, 240);
-    return () => { active = false; clearTimeout(t); };
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
   }, [params]);
 
   const localPreview = useMemo(
-    () => calculateLocalPhysics({ ...params, temp_max_c: params.temp_mean_c + 3, wind_72h_max_ms: Math.max(params.wind_max_ms, params.wind_max_ms * 1.1) }),
+    () =>
+      calculateLocalPhysics({
+        ...params,
+        temp_max_c: params.temp_mean_c + 3,
+        wind_72h_max_ms: Math.max(params.wind_max_ms, params.wind_max_ms * 1.1),
+      }),
     [params]
   );
 
@@ -97,33 +108,36 @@ export default function ScenarioSimulator({ baseVillage }) {
 
   return (
     <div className="space-y-5">
-      <div className="glass-box p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="hv-panel p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest ink-muted opacity-75">
-              <SlidersHorizontal className="w-3.5 h-3.5" /> Interactive Lab
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] hv-dim">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#2dd4bf]" /> Interactive Lab
             </span>
-            <span className="glass-subtle rounded-full px-2.5 py-0.5 text-[10px] font-mono inline-flex items-center gap-1">
-              <Cpu className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
+            <span className="hv-subtle rounded-full px-2.5 py-0.5 text-[10px] font-mono inline-flex items-center gap-1 hv-muted">
+              <Cpu className={`w-3 h-3 text-[#22c55e] ${syncing ? 'animate-spin' : ''}`} />
               {syncing ? 'Evaluating…' : isMl ? 'XGBoost v2 (live)' : 'Physics Preview'}
             </span>
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-normal ink-primary mt-0.5">
+          <h2 className="font-display text-2xl sm:text-3xl font-semibold hv-ink mt-0.5">
             What-If Scenario Simulator
           </h2>
-          <p className="text-xs ink-muted opacity-80">
+          <p className="text-xs hv-muted">
             Exact SI snowpack, storm, wind-aspect &amp; slope triggers synced live with XGBoost v2.
           </p>
         </div>
 
-        <div className="glass-subtle rounded-full p-1 inline-flex flex-wrap items-center gap-1">
+        <div className="hv-subtle rounded-full p-1 inline-flex flex-wrap items-center gap-1">
           {PRESETS.map((p) => (
             <button
               key={p.id}
               type="button"
-              onClick={() => { setActivePreset(p.id); setParams(p.params); }}
+              onClick={() => {
+                setActivePreset(p.id);
+                setParams(p.params);
+              }}
               className={`rounded-full px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                activePreset === p.id ? 'btn-accent' : 'ink-muted hover:ink-primary'
+                activePreset === p.id ? 'hv-pill-white font-semibold' : 'hv-muted hover:text-[#f4f7f6]'
               }`}
             >
               {p.label}
@@ -131,8 +145,11 @@ export default function ScenarioSimulator({ baseVillage }) {
           ))}
           <button
             type="button"
-            onClick={() => { setActivePreset(null); setParams(initFromBase()); }}
-            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ink-muted cursor-pointer"
+            onClick={() => {
+              setActivePreset(null);
+              setParams(initFromBase());
+            }}
+            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium hv-muted hover:text-[#f4f7f6] cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" /> Reset
           </button>
@@ -140,7 +157,7 @@ export default function ScenarioSimulator({ baseVillage }) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-5 glass-box p-5 space-y-4">
+        <div className="lg:col-span-5 hv-panel p-5 space-y-4">
           <SliderRow label="Total Snowpack Depth" value={params.snow_depth_cm} display={`${params.snow_depth_cm} cm`} min={0} max={250} onChange={(v) => update('snow_depth_cm', v)} hint="0 cm = bare ground (forces danger to 0)" />
           <SliderRow label="24h Fresh Snowfall" value={params.snowfall_24h_cm} display={`${params.snowfall_24h_cm} cm`} min={0} max={80} onChange={(v) => update('snowfall_24h_cm', v)} />
           <SliderRow label="72h Storm Loading" value={params.snowfall_72h_cm} display={`${params.snowfall_72h_cm} cm`} min={0} max={150} onChange={(v) => update('snowfall_72h_cm', v)} />
@@ -152,55 +169,76 @@ export default function ScenarioSimulator({ baseVillage }) {
             <SliderRow label="Aspect" value={params.aspect_deg} display={`${params.aspect_deg}°`} min={0} max={355} step={5} onChange={(v) => update('aspect_deg', v)} />
             <SliderRow label="Wind From" value={params.wind_direction_deg} display={`${params.wind_direction_deg}°`} min={0} max={355} step={5} onChange={(v) => update('wind_direction_deg', v)} />
           </div>
-          <div className="flex items-center justify-between text-xs pt-2 border-t border-current/10">
-            <span className="font-medium ink-primary">Season Month</span>
+          <div className="flex items-center justify-between text-xs pt-2 border-t border-white/[0.08]">
+            <span className="font-medium hv-ink">Season Month</span>
             <select
               value={params.month}
               onChange={(e) => update('month', Number(e.target.value))}
-              className="glass-input rounded-full px-3 py-1 font-mono text-xs cursor-pointer"
+              className="hv-input rounded-full px-3 py-1 font-mono text-xs cursor-pointer"
             >
-              {MONTHS.map((m, idx) => <option key={m} value={idx + 1} className="text-slate-900">{m}</option>)}
+              {MONTHS.map((m, idx) => (
+                <option key={m} value={idx + 1} className="bg-[#0d1211] text-[#f4f7f6]">
+                  {m}
+                </option>
+              ))}
             </select>
           </div>
         </div>
 
         <div className="lg:col-span-7 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="glass-box p-5 flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl flex flex-col items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: eaws.color }}>
+            <div className="hv-panel p-5 flex items-center gap-4">
+              <div
+                className="w-14 h-14 rounded-2xl flex flex-col items-center justify-center text-white flex-shrink-0"
+                style={{ backgroundColor: eaws.color, boxShadow: `0 0 18px ${eaws.color}66` }}
+              >
                 <span className="text-[9px] uppercase font-semibold opacity-90">EAWS</span>
                 <span className="text-2xl font-mono font-bold leading-none">{eaws.level}</span>
               </div>
               <div>
-                <div className="text-[11px] font-medium uppercase tracking-wider ink-muted opacity-75">Avalanche Risk</div>
+                <div className="text-[10px] font-mono uppercase tracking-wider hv-dim">Avalanche Risk</div>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-mono font-semibold ink-primary">{Number(aval.score ?? 0).toFixed(1)}</span>
-                  <span className="text-sm font-display font-medium" style={{ color: eaws.color }}>{eaws.label}</span>
+                  <span className="text-2xl font-mono font-semibold hv-ink">
+                    {Number(aval.score ?? 0).toFixed(1)}
+                  </span>
+                  <span className="text-sm font-display font-semibold" style={{ color: eaws.color }}>
+                    {eaws.label}
+                  </span>
                 </div>
-                <div className="text-[11px] font-mono ink-muted opacity-80">
+                <div className="text-[11px] font-mono hv-muted">
                   {Math.round((aval.calibratedProbability ?? 0) * 100)}% · {Number(aval.terrainMultiplier ?? 0).toFixed(2)}× terrain
                 </div>
               </div>
             </div>
 
-            <div className="glass-box p-5 flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: flood.color || '#16a34a' }}>
+            <div className="hv-panel p-5 flex items-center gap-4">
+              <div
+                className="w-14 h-14 rounded-2xl flex items-center justify-center text-white flex-shrink-0"
+                style={{
+                  backgroundColor: flood.color || '#22c55e',
+                  boxShadow: `0 0 18px ${(flood.color || '#22c55e')}66`,
+                }}
+              >
                 <Droplets className="w-6 h-6" />
               </div>
               <div>
-                <div className="text-[11px] font-medium uppercase tracking-wider ink-muted opacity-75">Runoff / Flood</div>
+                <div className="text-[10px] font-mono uppercase tracking-wider hv-dim">Runoff / Flood</div>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-mono font-semibold ink-primary">{Number(flood.score ?? 0).toFixed(0)}</span>
-                  <span className="text-sm font-display font-medium" style={{ color: flood.color || '#16a34a' }}>{flood.level}</span>
+                  <span className="text-2xl font-mono font-semibold hv-ink">
+                    {Number(flood.score ?? 0).toFixed(0)}
+                  </span>
+                  <span className="text-sm font-display font-semibold" style={{ color: flood.color || '#22c55e' }}>
+                    {flood.level}
+                  </span>
                 </div>
-                <div className="text-[11px] font-mono ink-muted opacity-80">
+                <div className="text-[11px] font-mono hv-muted">
                   {Number(flood.effectiveWaterMm ?? 0).toFixed(1)} mm eff. ({Number(flood.snowmeltMm ?? 0).toFixed(1)} mm melt)
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="glass-box p-4 text-xs leading-relaxed ink-primary">
+          <div className="hv-card p-4 text-xs leading-relaxed hv-muted">
             {res.explanation}
           </div>
 
