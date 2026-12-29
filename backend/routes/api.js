@@ -311,6 +311,7 @@ router.post('/predict-coordinate', async (req, res) => {
         terrainAdjustedProbability: mlOutput.terrainAdjustedProbability,
         terrainMultiplier: mlOutput.terrainMultiplier,
         leewardAlignment: mlOutput.leewardAlignment,
+        l5Gated: Boolean(mlOutput.l5Gated),
         problems: mlOutput.problems || []
       },
       floodRisk: floodCalc,
@@ -395,6 +396,7 @@ router.post('/simulate', async (req, res) => {
         terrainAdjustedProbability: mlOutput.terrainAdjustedProbability,
         terrainMultiplier: mlOutput.terrainMultiplier,
         leewardAlignment: mlOutput.leewardAlignment,
+        l5Gated: Boolean(mlOutput.l5Gated),
         problems: mlOutput.problems || []
       },
       floodRisk: floodCalc,

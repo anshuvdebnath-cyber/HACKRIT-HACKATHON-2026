@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RefreshCw, ShieldAlert, Menu, X } from 'lucide-react';
+import { RefreshCw, Menu, X } from 'lucide-react';
 import { NAV_ITEMS } from './navItems';
 
 export default function Header({
@@ -10,88 +10,100 @@ export default function Header({
   alertCount,
   isRefreshing,
   onRefresh,
+  apiOnline = true,
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isHome = activeTab === 'home';
 
-  // Clean ultra-minimal Landing header: enlarged HimVigil heading top-left, no white pill, no right buttons
+  // Full-width frosted gradient navbar matching Reelo (MLH_HACKDAY_HACKATHON_2)
   if (isHome) {
     return (
-      <header className="sticky top-0 z-[100] w-full pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-4 sm:px-8 sm:py-5 lg:px-10">
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.04em] text-[#F4F7FB] cursor-pointer hover:opacity-90 transition"
-            style={{ textShadow: '0 2px 18px rgba(5,7,11,0.55)' }}
-          >
-            HimVigil
-          </button>
+      <header className="hv-reelo-navbar">
+        <div className="hv-reelo-inner" style={{ maxWidth: '1440px' }}>
+          <div className="hv-reelo-left">
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.04em] text-[#F4F7FB] cursor-pointer hover:opacity-85 transition"
+              style={{ textShadow: '0 2px 18px rgba(5,7,11,0.55)' }}
+            >
+              HimVigil
+            </button>
+          </div>
         </div>
       </header>
     );
   }
 
-  // Dashboard single-row translucent command bar
   return (
     <>
-      <header className="sticky top-0 z-[100] w-full border-b border-white/[0.10] bg-[#05070B]/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-2.5 lg:px-8">
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            className="font-display text-xl sm:text-2xl font-bold tracking-[-0.04em] hv-ink flex-shrink-0 cursor-pointer"
-          >
-            HimVigil
-          </button>
+      <header className="hv-reelo-navbar">
+        <div className="hv-reelo-inner">
+          <div className="hv-reelo-left">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('home');
+                setDrawerOpen(false);
+              }}
+              className="font-display text-xl sm:text-2xl font-bold tracking-[-0.04em] text-[#F4F7FB] flex-shrink-0 cursor-pointer hover:opacity-85 transition"
+            >
+              HimVigil
+            </button>
 
-          <nav
-            aria-label="Main navigation"
-            className="hidden lg:flex items-center gap-1 rounded-full border border-white/[0.10] bg-[#05070B]/50 p-1"
-          >
-            {NAV_ITEMS.map(({ id, label }) => {
-              const active = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id)}
-                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium tracking-tight hv-color-smooth cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'hv-pill-white font-semibold'
-                      : 'text-[#F4F7FB]/70 hover:text-[#F4F7FB] hover:bg-white/[0.06]'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </nav>
+            <nav aria-label="Primary" className="hv-reelo-links hidden lg:flex">
+              {NAV_ITEMS.map(({ id, label }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    className={`hv-reelo-link ${active ? 'active' : ''}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="hv-reelo-right">
             {customLocation && (
               <button
                 type="button"
                 onClick={onClearCustom}
-                className="hv-pill-dark hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                className="hv-reelo-pill hv-reelo-pill-outline hidden sm:inline-flex cursor-pointer hover:border-[#F4F7FB]/50 hover:text-[#F4F7FB]"
                 title="Clear custom coordinate pin"
               >
                 <X className="w-3 h-3" />
-                <span>Clear Pin</span>
+                <span>Clear</span>
               </button>
             )}
 
-            {alertCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('matrix')}
-                className="hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold cursor-pointer border border-[#EF4444]/55 bg-[#EF4444]/20 text-[#F4F7FB] hover:bg-[#EF4444]/30 hv-color-smooth"
-                title={`${alertCount} verified corridors at EAWS 4–5`}
-              >
-                <ShieldAlert className="w-3.5 h-3.5 text-[#EF4444]" />
-                {alertCount}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => alertCount > 0 && setActiveTab('matrix')}
+              className={`hv-reelo-pill hv-reelo-pill-outline hidden sm:inline-flex ${
+                alertCount > 0 ? 'cursor-pointer border-[#EF4444]/45 text-[#F4F7FB]' : 'cursor-default'
+              }`}
+              title={
+                !apiOnline
+                  ? 'API service offline'
+                  : alertCount > 0
+                    ? `${alertCount} high-danger alert active`
+                    : 'Live telemetry connected'
+              }
+            >
+              <span
+                className={`hv-reelo-dot ${
+                  !apiOnline ? 'offline' : alertCount > 0 ? 'danger' : ''
+                }`}
+              />
+              <span>
+                {!apiOnline ? 'Offline' : alertCount > 0 ? `${alertCount} Alert` : 'Live'}
+              </span>
+            </button>
 
             {onRefresh && (
               <button
@@ -100,9 +112,10 @@ export default function Header({
                 disabled={isRefreshing}
                 aria-label="Sync telemetry"
                 title="Refresh telemetry"
-                className="hv-subtle-btn inline-flex items-center justify-center rounded-full w-9 h-9 sm:w-8 sm:h-8 cursor-pointer disabled:opacity-50"
+                className="hv-reelo-pill hv-reelo-pill-accent disabled:opacity-50"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Sync</span>
               </button>
             )}
 
@@ -111,7 +124,7 @@ export default function Header({
               onClick={() => setDrawerOpen((o) => !o)}
               aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={drawerOpen}
-              className="hv-subtle-btn inline-flex items-center justify-center rounded-full w-9 h-9 lg:hidden cursor-pointer"
+              className="hv-reelo-pill hv-reelo-pill-accent lg:hidden !px-2.5"
             >
               {drawerOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -134,7 +147,7 @@ export default function Header({
                     setDrawerOpen(false);
                   }}
                   className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium hv-color-smooth cursor-pointer ${
-                    active ? 'hv-pill-white' : 'text-[#F4F7FB]/80 hover:bg-white/[0.06]'
+                    active ? 'hv-pill-white font-semibold' : 'text-[#F4F7FB]/80 hover:bg-white/[0.06]'
                   }`}
                 >
                   <Icon className="w-4 h-4 flex-shrink-0" />

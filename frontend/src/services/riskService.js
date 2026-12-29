@@ -112,10 +112,17 @@ function makeTimeout(ms = 8000) {
   return undefined;
 }
 
+function getApiBases() {
+  if (typeof window === 'undefined') return ['/api'];
+  const host = window.location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  return isLocal ? ['/api', 'http://127.0.0.1:5000/api'] : ['/api'];
+}
+
 async function apiGet(endpoint, timeoutMs = 10000) {
   const signal = makeTimeout(timeoutMs);
   const opts = signal ? { signal } : {};
-  for (const base of ['/api', 'http://127.0.0.1:5000/api']) {
+  for (const base of getApiBases()) {
     try {
       const res = await fetch(`${base}${endpoint}`, opts);
       if (res.ok) return await res.json();
@@ -140,7 +147,7 @@ async function apiPost(endpoint, body, timeoutMs = 12000) {
     body: JSON.stringify(body),
     ...(signal ? { signal } : {}),
   };
-  for (const base of ['/api', 'http://127.0.0.1:5000/api']) {
+  for (const base of getApiBases()) {
     try {
       const res = await fetch(`${base}${endpoint}`, opts);
       if (res.ok) return await res.json();
@@ -306,7 +313,7 @@ export async function predictCustomCoordinate(lat, lng, slopeAngle = null) {
     body.slope_angle = Number(slopeAngle);
   }
   const data = await apiPost('/predict-coordinate', body, 15000);
-  if (!data) throw new Error('Backend API unreachable at http://127.0.0.1:5000');
+  if (!data) throw new Error('Backend API unreachable. On Vercel, deploy from the repository root using Services (vercel.json).');
   return data;
 }
 

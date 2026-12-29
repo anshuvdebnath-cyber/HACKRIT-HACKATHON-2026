@@ -369,6 +369,174 @@ input[type='range'].hv-slider::-moz-range-thumb {
   display: none;
 }
 
+/* ------------------------------------------------------------------
+ * Reelo-Matched Full-Width Frosted Gradient Navbar
+ * Ported directly from MLH_HACKDAY_HACKATHON_2/public/css/style.css
+ * (.site-navbar + ::before mask-image fade + flat underlined links
+ * + architectural flat pills), tuned to HimVigil's color palette.
+ * ------------------------------------------------------------------ */
+.hv-reelo-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  isolation: isolate;
+  padding-top: env(safe-area-inset-top);
+}
+
+.hv-reelo-navbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  bottom: -24px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 7, 11, 0.86) 0%,
+    rgba(5, 7, 11, 0.60) 48%,
+    rgba(5, 7, 11, 0.20) 80%,
+    rgba(5, 7, 11, 0) 100%
+  );
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
+}
+
+.hv-reelo-inner {
+  max-width: 1480px;
+  height: 68px;
+  margin: 0 auto;
+  padding: 0 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.hv-reelo-left {
+  display: flex;
+  align-items: center;
+  gap: 2.5rem;
+  min-width: 0;
+}
+
+.hv-reelo-links {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+}
+
+.hv-reelo-link {
+  background: none;
+  border: none;
+  color: rgba(244, 247, 251, 0.72);
+  font-family: 'Inter', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.3rem 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  white-space: nowrap;
+  transition: color 0.18s ease;
+}
+
+.hv-reelo-link:hover {
+  color: #ffffff;
+}
+
+.hv-reelo-link.active {
+  color: #F4F7FB;
+}
+
+.hv-reelo-link.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  background: #F4F7FB;
+  box-shadow: 0 0 10px rgba(244, 247, 251, 0.45);
+}
+
+.hv-reelo-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.hv-reelo-pill {
+  height: 32px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  font-family: 'Inter', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.hv-reelo-pill-outline {
+  background: transparent;
+  border: 1px solid rgba(244, 247, 251, 0.24);
+  color: rgba(244, 247, 251, 0.80);
+}
+
+.hv-reelo-pill-accent {
+  background: rgba(244, 247, 251, 0.07);
+  border: 1px solid rgba(244, 247, 251, 0.24);
+  color: #F4F7FB;
+  cursor: pointer;
+}
+
+.hv-reelo-pill-accent:hover:not(:disabled) {
+  background: #F4F7FB;
+  border-color: #F4F7FB;
+  color: #05070B;
+}
+
+.hv-reelo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #3B82F6;
+  animation: hv-reelo-pulse 2s infinite ease-in-out;
+}
+
+.hv-reelo-dot.danger {
+  background: #EF4444;
+}
+
+.hv-reelo-dot.offline {
+  background: rgba(244, 247, 251, 0.42);
+  animation: none;
+}
+
+@keyframes hv-reelo-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (max-width: 1023px) {
+  .hv-reelo-inner {
+    height: 60px;
+    padding: 0 1rem;
+    gap: 0.75rem;
+  }
+  .hv-reelo-left {
+    gap: 1.25rem;
+  }
+}
+
 /* Thin dark scrollbars */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
